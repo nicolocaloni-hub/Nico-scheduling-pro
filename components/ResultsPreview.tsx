@@ -18,9 +18,10 @@ interface PreviewData {
 interface ResultsPreviewProps {
   summary: SummaryData;
   previewData: PreviewData | null;
+  aiEnriched?: boolean;
 }
 
-export const ResultsPreview: React.FC<ResultsPreviewProps> = ({ summary, previewData }) => {
+export const ResultsPreview: React.FC<ResultsPreviewProps> = ({ summary, previewData, aiEnriched = false }) => {
   const navigate = useNavigate();
 
   return (
@@ -28,7 +29,9 @@ export const ResultsPreview: React.FC<ResultsPreviewProps> = ({ summary, preview
       {previewData?.warnings && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 space-y-2">
           <p className="font-bold">Spoglio da revisionare</p>
-          <p>Il parser non interpreta il significato del testo: può omettere elementi impliciti o includere parole ambigue. Personaggi senza battute, quantità, dettagli di costumi ed effetti vanno controllati. La sinossi è un estratto; location e set derivano dall’intestazione, non da luoghi di ripresa verificati. Gli ottavi sono stime dell’impaginazione.</p>
+          {aiEnriched
+            ? <p>L’AI può omettere o interpretare male elementi e sinossi: controllali sul testo originale. Struttura e numerazione derivano dal parser locale. Location e set non sono luoghi di ripresa verificati; gli ottavi sono stime dell’impaginazione.</p>
+            : <p>Il parser non interpreta il significato del testo: può omettere elementi impliciti o includere parole ambigue. Personaggi senza battute, quantità, dettagli di costumi ed effetti vanno controllati. La sinossi è un estratto; location e set derivano dall’intestazione, non da luoghi di ripresa verificati. Gli ottavi sono stime dell’impaginazione.</p>}
           {previewData.warnings.length > 0 && <ul className="list-disc pl-5 space-y-1">{previewData.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
         </div>
       )}

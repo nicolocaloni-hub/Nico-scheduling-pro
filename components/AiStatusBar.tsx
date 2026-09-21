@@ -7,9 +7,10 @@ interface AiStatusBarProps {
   fileName: string | null;
   model?: string;
   startTime?: number | null;
+  aiMode?: boolean;
 }
 
-export const AiStatusBar: React.FC<AiStatusBarProps> = ({ status, fileName, model, startTime }) => {
+export const AiStatusBar: React.FC<AiStatusBarProps> = ({ status, fileName, model, startTime, aiMode = false }) => {
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export const AiStatusBar: React.FC<AiStatusBarProps> = ({ status, fileName, mode
       case 'idle': return 'PRONTO';
       case 'selected': return 'FILE SELEZIONATO';
       case 'uploading': return 'LETTURA PDF...';
-      case 'analyzing': return 'ANALISI LOCALE...';
+      case 'analyzing': return aiMode ? 'ANALISI AI GRATUITA...' : 'ANALISI LOCALE...';
       case 'done': return 'COMPLETATO';
       case 'error': return 'ERRORE';
       default: return (status as string).toUpperCase();

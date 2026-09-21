@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "smartset-free-screenplay",
+  "main": "worker.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "FreeQuota" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FreeQuota"] }],
+  "vars": {
+    "FREE_PLAN_CONFIRMED": "false",
+    "ALLOWED_ORIGINS": "https://schedulingpro.smart-set.it",
+    "TURNSTILE_SITE_KEY": ""
+  },
+  "observability": { "enabled": false }
+}

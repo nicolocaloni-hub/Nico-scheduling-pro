@@ -39,7 +39,7 @@ const translations = {
     
     // Script Import
     import_title: 'Importa Sceneggiatura',
-    import_subtitle: 'Spoglio automatico locale · senza chiavi API',
+    import_subtitle: 'Spoglio locale o AI gratuita · senza chiavi personali',
     start_analysis: 'Inizia Analisi',
     reset: 'Reset',
     go_to_pdl: 'Vai al PDL',
@@ -114,7 +114,7 @@ const translations = {
     
     // Script Import
     import_title: 'Import Script',
-    import_subtitle: 'Local screenplay breakdown · no API keys',
+    import_subtitle: 'Local or free AI breakdown · no personal API keys',
     start_analysis: 'Start Analysis',
     reset: 'Reset',
     go_to_pdl: 'Go to Stripboard',

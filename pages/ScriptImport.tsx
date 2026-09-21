@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../services/store';
 import { Scene, ProductionElement, ElementCategory, IntExt, DayNight, ProductionType } from '../types';
@@ -10,6 +10,9 @@ import { CreateProjectModal } from '../components/CreateProjectModal';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 import { useTranslation } from '../services/i18n';
 import { useAnalysis } from '../contexts/AnalysisContext';
+import { FreeAiPanel } from '../components/FreeAiPanel';
+import { getFreeAiStatus, loadFreeAiUrl, NOT_CONFIGURED } from '../services/freeAiClient';
+import type { FreeAiStatus } from '../services/freeAiContract';
 
 export const ScriptImport: React.FC = () => {
   const navigate = useNavigate();
@@ -32,6 +35,49 @@ export const ScriptImport: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
   const { t } = useTranslation();
+  const [mode, setMode] = useState<'local' | 'ai'>('local');
+  const [workerUrl, setWorkerUrl] = useState('');
+  const [aiStatus, setAiStatus] = useState<FreeAiStatus>(NOT_CONFIGURED);
+  const [consent, setConsent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [tokenVersion, setTokenVersion] = useState(0);
+  const refreshRun = useRef(0);
+  const busy = importState === 'uploading' || importState === 'analyzing';
+  const canAnalyze = !busy && (mode === 'local' || (aiStatus.available && consent && !!turnstileToken));
+  const refreshAi = useCallback(async () => {
+    const run = ++refreshRun.current;
+    try {
+      const url = await loadFreeAiUrl();
+      const status = await getFreeAiStatus(url);
+      if (run !== refreshRun.current) return;
+      setWorkerUrl(url); setAiStatus(status);
+    } catch {
+      if (run === refreshRun.current) setAiStatus({ available: false, code: 'SERVICE_UNAVAILABLE', message: 'Configurazione AI non disponibile. Usa lo spoglio locale.' });
+    }
+  }, []);
+  useEffect(() => { void refreshAi(); return () => { refreshRun.current++; }; }, [refreshAi]);
+  useEffect(() => {
+    if (mode !== 'ai' || busy || !workerUrl) return;
+    const delay = !aiStatus.available && aiStatus.retryAt
+      ? Math.max(1000, Math.min(300_000, aiStatus.retryAt - Date.now() + 1000)) : 300_000;
+    const timeout = setTimeout(() => { void refreshAi(); }, delay);
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshAi(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearTimeout(timeout); document.removeEventListener('visibilitychange', onVisible); };
+  }, [mode, busy, workerUrl, aiStatus, refreshAi]);
+  const changeMode = (next: 'local' | 'ai') => {
+    setMode(next); setError(null); setTurnstileToken('');
+    // Allow comparing local/AI results for the same File without selecting it again.
+    // Previously saved projects are never changed until a complete new analysis is ready.
+    if (selectedFile instanceof File && importState === 'done') {
+      setImportState('selected'); setSummary(null); setPreviewData(null); setModelUsed(undefined);
+    }
+  };
+  const onBlocked = (status: FreeAiStatus) => {
+    // Prevent a status request started before the failure from re-enabling the button.
+    refreshRun.current++;
+    setAiStatus(previous => ({ ...status, siteKey: previous.siteKey }));
+  };
 
   useEffect(() => {
     const pid = localStorage.getItem('currentProjectId');
@@ -154,10 +200,16 @@ export const ScriptImport: React.FC = () => {
   };
 
   const handleStartAnalysis = async () => {
+    if (!canAnalyze) return;
     if (projectId && (await db.getProjectScenes(projectId)).length > 0) {
       if (!window.confirm('Importando questa sceneggiatura sostituirai scene, elementi e piani di lavorazione del progetto corrente. Continuare?')) return;
     }
-    await startAnalysis(projectId || '');
+    const ai = mode === 'ai' ? { workerUrl, turnstileToken, onBlocked } : undefined;
+    await startAnalysis(projectId || '', ai);
+    if (ai) {
+      setTurnstileToken(''); setTokenVersion(value => value + 1);
+      // Preserve a quota/cooldown error until its scheduled recheck.
+    }
   };
 
   return (
@@ -175,7 +227,7 @@ export const ScriptImport: React.FC = () => {
             <Button 
               onClick={handleStartAnalysis}
               type="button"
-              disabled={importState === 'uploading' || importState === 'analyzing'}
+              disabled={!canAnalyze}
               className="w-full md:w-auto"
             >
               {importState === 'selected' || importState === 'error' ? t('start_analysis') : 'Attendere...'}
@@ -200,11 +252,9 @@ export const ScriptImport: React.FC = () => {
       </div>
 
       <div className="max-w-2xl mx-auto space-y-6">
-          <div className="rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-4 text-sm text-blue-950 dark:text-blue-100 space-y-2">
-            <p className="font-bold">Spoglio locale, senza AI né chiavi API</p>
-            <p>Il PDF viene letto nel browser. Riconosce scene INT./EST./EXT., location, giorno/notte, nomi sopra i dialoghi ed elementi espliciti tramite regole e dizionari italiani/inglesi.</p>
-            <p>Usa un PDF con testo selezionabile (massimo 50 MB / 500 pagine). Scansioni e fotografie richiedono prima un OCR.</p>
-          </div>
+          <FreeAiPanel mode={mode} setMode={changeMode} status={aiStatus} busy={busy}
+            consent={consent} setConsent={setConsent} onToken={setTurnstileToken} tokenVersion={tokenVersion}
+            refresh={() => { setTokenVersion(value => value + 1); void refreshAi(); }} />
           {/* Picker Compatto */}
           <div className="bg-white dark:bg-gray-800/50 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 flex items-center justify-between shadow-xl">
             <div className="flex items-center gap-3 overflow-hidden mr-4">
@@ -222,6 +272,7 @@ export const ScriptImport: React.FC = () => {
                 className="sr-only"
                 accept=".pdf,application/pdf"
                 aria-label="Seleziona sceneggiatura PDF"
+                onClick={event => { event.currentTarget.value = ''; }}
                 onChange={handleFileChange} 
                 disabled={importState === 'analyzing' || importState === 'uploading'} 
               />
@@ -234,6 +285,7 @@ export const ScriptImport: React.FC = () => {
             fileName={selectedFile?.name || null} 
             model={modelUsed} 
             startTime={analysisStartTime}
+            aiMode={mode === 'ai'}
           />
 
           {error && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
@@ -243,7 +295,7 @@ export const ScriptImport: React.FC = () => {
 
           {/* Results Preview */}
           {summary && importState === 'done' && (
-            <ResultsPreview summary={summary} previewData={previewData} />
+            <ResultsPreview summary={summary} previewData={previewData} aiEnriched={modelUsed?.startsWith('Cloudflare')} />
           )}
 
           {/* Manual Mode Separator */}
@@ -303,4 +355,3 @@ export const ScriptImport: React.FC = () => {
     </div>
   );
 };
-

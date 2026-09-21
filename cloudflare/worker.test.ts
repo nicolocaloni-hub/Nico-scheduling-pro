@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { FreeQuota, isFreeQuotaError } from './worker.ts';
+import { FREE_MODEL, MAX_DAILY_CALLS, MAX_OUTPUT_TOKENS, nextUtcDay, validateChunkResult } from '../services/freeAiContract.ts';
+
+class MemoryStorage {
+  values = new Map<string, any>();
+  queue: Promise<unknown> = Promise.resolve();
+  async get<T>(key: string): Promise<T> { return structuredClone(this.values.get(key)); }
+  async put(key: string, value: unknown) { this.values.set(key, structuredClone(value)); }
+  transaction<T>(fn: (storage: MemoryStorage) => Promise<T>): Promise<T> {
+    const result = this.queue.then(() => fn(this)); this.queue = result.catch(() => {}); return result;
+  }
+}
+const origin = 'https://schedulingpro.smart-set.it';
+const sample = 'MARCO prende un orologio rosso.';
+const output = { synopsis: 'Marco prende un orologio.', elements: [{ name: 'Orologio rosso', category: 'Arredamento/Attrezzeria', evidence: 'orologio rosso' }] };
+const internal = (quota: FreeQuota, path: string, body?: unknown) => quota.fetch(new Request(`https://quota.test${path}`, body ? { method: 'POST', body: JSON.stringify(body) } : {}));
+const clientRequest = (path: string, body?: unknown, requestedOrigin = origin) => new Request(`https://worker.example.workers.dev${path}`, {
+  method: body === undefined ? 'GET' : 'POST', headers: { Origin: requestedOrigin, 'CF-Connecting-IP': '192.0.2.1', 'Content-Type': 'application/json' },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+function setup() {
+  const storage = new MemoryStorage();
+  const quota = new FreeQuota({ storage });
+  let calls = 0;
+  const env = { FREE_PLAN_CONFIRMED: 'true', ALLOWED_ORIGINS: origin, TURNSTILE_SITE_KEY: 'test-public', TURNSTILE_SECRET_KEY: 'test-secret',
+    QUOTA: { idFromName: (name: string) => name, get: () => quota },
+    AI: { run: async (model: string, input: any) => {
+      calls++; assert.equal(model, FREE_MODEL); assert.equal(input.max_tokens, MAX_OUTPUT_TOKENS);
+      assert.equal(input.messages.length, 2); assert.equal(input.stream, false);
+      return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(output) } }] };
+    } },
+  };
+  return { env, storage, quota, calls: () => calls };
+}
+async function newSession(quota: FreeQuota, ip: string) {
+  assert.equal((await internal(quota, '/attempt', { ip })).status, 200);
+  const response = await internal(quota, '/session', { ip });
+  return (await response.json() as any).token as string;
+}
+
+test('default/missing configuration and forbidden origins cannot invoke inference', async () => {
+  const s = setup();
+  assert.equal((await worker.fetch(clientRequest('/status'), { ...s.env, FREE_PLAN_CONFIRMED: 'false' })).status, 503);
+  assert.equal((await worker.fetch(clientRequest('/status'), { ...s.env, TURNSTILE_SECRET_KEY: '' })).status, 503);
+  assert.equal((await worker.fetch(clientRequest('/analyze', { text: sample, token: 'x' }, 'https://evil.example'), s.env)).status, 403);
+  assert.equal(s.calls(), 0);
+});
+
+test('Turnstile hostname/action required, fixed model, oversized input rejected, no secret in status', async t => {
+  const s = setup(); let verification: any = { success: true, hostname: 'evil.example', action: 'screenplay' };
+  let now = Date.now(); t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'fetch', async () => Response.json(verification));
+  assert.equal((await worker.fetch(clientRequest('/session', { turnstileToken: 'test' }), s.env)).status, 403);
+  now += 11000; verification = { success: true, hostname: new URL(origin).hostname, action: 'login' };
+  assert.equal((await worker.fetch(clientRequest('/session', { turnstileToken: 'test' }), s.env)).status, 403);
+  now += 11000; verification.action = 'screenplay';
+  const session = await worker.fetch(clientRequest('/session', { turnstileToken: 'test' }), s.env);
+  const { token } = await session.json() as any;
+  assert.ok(token);
+  assert.equal((await worker.fetch(clientRequest('/analyze', { text: 'a'.repeat(6001), token }), s.env)).status, 400);
+  const result = await worker.fetch(clientRequest('/analyze', { text: sample, token, model: 'paid-model' }), s.env);
+  assert.equal(result.status, 200); assert.equal(s.calls(), 1);
+  assert.deepEqual((await result.json() as any).result, output);
+  const status = await worker.fetch(clientRequest('/status'), s.env);
+  assert.equal(status.headers.get('Access-Control-Allow-Origin'), origin);
+  assert.equal(status.headers.get('Cache-Control'), 'no-store');
+  assert.ok(!(await status.text()).includes('test-secret'));
+});
+
+test('daily account exhaustion blocks all visitors durably; midnight UTC automatically reopens', async t => {
+  const s = setup(); let now = Date.UTC(2026, 8, 17, 23, 59);
+  t.mock.method(Date, 'now', () => now);
+  const resetAt = nextUtcDay(now);
+  await internal(s.quota, '/block', { resetAt });
+  const restarted = new FreeQuota({ storage: s.storage });
+  const closed = await internal(restarted, '/status');
+  assert.equal(closed.status, 429); assert.equal((await closed.json() as any).retryAt, resetAt);
+  now = resetAt;
+  assert.equal((await internal(restarted, '/status')).status, 200);
+  await internal(restarted, '/block', { resetAt }); // Previous-day completion must not block the new day.
+  assert.equal((await internal(restarted, '/status')).status, 200);
+});
+
+test('atomic concurrent reservations, durable shared daily safety cap, no reset by new client', async () => {
+  const s = setup(); const tokens = [];
+  for (let i = 0; i < 4; i++) tokens.push(await newSession(s.quota, `ip-${i}`));
+  const reserved = await Promise.all(tokens.map((token, i) => internal(s.quota, '/reserve', { ip: `ip-${i}`, token })));
+  assert.equal(reserved.filter(r => r.ok).length, 3);
+  for (const response of reserved.filter(r => r.ok)) await internal(s.quota, '/finish', { id: (await response.json() as any).id });
+  for (let i = 3; i < MAX_DAILY_CALLS; i++) {
+    const ip = `ip-${i % 4}`; const response = await internal(s.quota, '/reserve', { ip, token: tokens[i % 4] });
+    assert.equal(response.status, 200);
+    await internal(s.quota, '/finish', { id: (await response.json() as any).id });
+  }
+  assert.equal((await internal(new FreeQuota({ storage: s.storage }), '/status')).status, 429);
+  assert.equal((await internal(s.quota, '/session', { ip: 'another-visitor' })).status, 429);
+});
+
+test('session expiry and per-connection caps enforced by server, not browser storage', async t => {
+  const s = setup(); let now = Date.UTC(2026, 8, 17, 10);
+  t.mock.method(Date, 'now', () => now);
+  const token = await newSession(s.quota, 'test-ip');
+  assert.equal((await internal(s.quota, '/reserve', { token, ip: 'wrong-ip' })).status, 401);
+  for (let i = 0; i < 60; i++) {
+    const response = await internal(s.quota, '/reserve', { ip: 'test-ip', token });
+    assert.equal(response.status, 200);
+    await internal(s.quota, '/finish', { id: (await response.json() as any).id });
+  }
+  assert.equal((await internal(s.quota, '/reserve', { ip: 'test-ip', token })).status, 429);
+  assert.equal((await internal(s.quota, '/status', { ip: 'test-ip' })).status, 429);
+  assert.equal((await internal(s.quota, '/status', { ip: 'another-ip' })).status, 200);
+  now += 60 * 60_000;
+  assert.equal((await internal(s.quota, '/reserve', { ip: 'test-ip', token })).status, 401);
+});
+
+test('provider quota 3036 blocks globally; transient capacity and invalid JSON do not trigger paid fallback', async t => {
+  const s = setup();
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true, hostname: new URL(origin).hostname, action: 'screenplay' }));
+  const { token } = await (await worker.fetch(clientRequest('/session', { turnstileToken: 'test' }), s.env)).json() as any;
+  let attempts = 0;
+  s.env.AI.run = async () => { attempts++; throw new Error('3040: Out of capacity'); };
+  assert.equal((await worker.fetch(clientRequest('/analyze', { text: sample, token }), s.env)).status, 503);
+  assert.equal((await internal(s.quota, '/status')).status, 200);
+  s.env.AI.run = async () => { attempts++; return { choices: [{ finish_reason: 'stop', message: { content: '{bad-json' } }] }; };
+  assert.equal((await worker.fetch(clientRequest('/analyze', { text: sample, token }), s.env)).status, 503);
+  s.env.AI.run = async () => { attempts++; throw new Error('3036: You have used up your daily free allocation'); };
+  assert.equal((await worker.fetch(clientRequest('/analyze', { text: sample, token }), s.env)).status, 429);
+  assert.equal((await worker.fetch(clientRequest('/analyze', { text: sample, token }), s.env)).status, 429);
+  assert.equal(attempts, 3);
+  assert.equal(isFreeQuotaError(new Error('5035: Requires Workers Paid plan')), false);
+});
+
+test('model output is strictly validated and unsupported evidence cannot add invented props', () => {
+  assert.throws(() => validateChunkResult({ synopsis: 'x', elements: [{ name: 'x', category: 'invented', evidence: 'xxx' }] }, sample));
+  assert.throws(() => validateChunkResult({ synopsis: 'x'.repeat(801), elements: [] }, sample));
+  assert.deepEqual(validateChunkResult(output, 'Empty scene').elements, []);
+  assert.equal(validateChunkResult(output, sample).elements.length, 1);
+});

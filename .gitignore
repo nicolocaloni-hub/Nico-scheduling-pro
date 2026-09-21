@@ -8,9 +8,17 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.pnpm-store
+tmp
 dist
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
+.dev.vars*
+.wrangler
+.vercel
 
 # Editor directories and files
 .vscode/*

@@ -1,0 +1,10 @@
+{
+  "name": "smartset-free-screenplay-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "4.133.0" }
+}

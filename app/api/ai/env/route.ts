@@ -1,14 +1,5 @@
+import { LEGACY_AI_DISABLED } from '../../../../lib/ai/disabled.ts';
 
-import { NextResponse } from 'next/server';
-
-export const runtime = 'nodejs';
-
-export async function GET() {
-  return NextResponse.json({
-    ok: true,
-    environment: process.env.NODE_ENV,
-    keyPresent: Boolean(process.env.API_KEY),
-    service: "Smart Set Scheduling Pro API",
-    timestamp: new Date().toISOString()
-  });
-}
+const disabled = () => Response.json(LEGACY_AI_DISABLED, { status: 410, headers: { 'Cache-Control': 'no-store' } });
+export const GET = disabled;
+export const POST = disabled;

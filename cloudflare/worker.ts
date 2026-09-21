@@ -1,0 +1,208 @@
+import { EXTRACTION_PROMPT, FREE_MODEL, MAX_CHUNK_CHARS, MAX_DAILY_CALLS,
+  MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, nextUtcDay, validateChunkResult } from '../services/freeAiContract.ts';
+
+// Structural interfaces keep the site's TypeScript build independent of Wrangler.
+interface Storage {
+  get<T>(key: string): Promise<T | undefined>;
+  put(key: string, value: unknown): Promise<void>;
+  transaction<T>(callback: (storage: Storage) => Promise<T>): Promise<T>;
+}
+interface Env {
+  AI: { run(model: string, input: unknown): Promise<any> };
+  QUOTA: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
+  FREE_PLAN_CONFIRMED: string;
+  ALLOWED_ORIGINS: string;
+  TURNSTILE_SITE_KEY: string;
+  TURNSTILE_SECRET_KEY: string;
+}
+type Session = { ip: string; expires: number; remaining: number };
+type Ledger = { resetAt: number; calls: number; blocked: boolean; sessions: Record<string, Session>;
+  ips: Record<string, { sessions: number; calls: number; last: number }>; attempts: number;
+  flights: Record<string, { ip: string; expires: number }> };
+const reply = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
+const fail = (code: string, message: string, status: number, retryAt?: number) => {
+  const response = reply({ available: false, code, message, ...(retryAt ? { retryAt } : {}) }, status);
+  if (retryAt) response.headers.set('Retry-After', String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000))));
+  return response;
+};
+export function isFreeQuotaError(error: unknown): boolean {
+  const e = error as { code?: unknown; message?: unknown };
+  return String(e?.code) === '3036' || /\b3036\b|daily free allocation|daily.*neuron.*limit/i.test(String(e?.message || ''));
+}
+const freshLedger = (now: number): Ledger => ({ resetAt: nextUtcDay(now), calls: 0, blocked: false,
+  sessions: {}, ips: {}, attempts: 0, flights: {} });
+
+/** One durable, transactional ledger for ALL visitors and Worker instances. Never stores scripts. */
+export class FreeQuota {
+  private storage: Storage;
+  constructor(state: { storage: Storage }) { this.storage = state.storage; }
+  async fetch(request: Request): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    const body = request.method === 'POST' ? await request.json() as any : {};
+    const now = Date.now();
+    return this.storage.transaction(async storage => {
+      let state = await storage.get<Ledger>('ledger');
+      if (!state || now >= state.resetAt) state = freshLedger(now);
+      for (const [id, session] of Object.entries(state.sessions)) if (session.expires <= now) delete state.sessions[id];
+      for (const [id, flight] of Object.entries(state.flights)) if (flight.expires <= now) delete state.flights[id];
+      const exhausted = () => fail('QUOTA_EXHAUSTED', 'Quota AI gratuita o limite giornaliero di sicurezza esaurito. Nessun servizio a pagamento verrà utilizzato.', 429, state.resetAt);
+      const save = async (response: Response) => { await storage.put('ledger', state); return response; };
+      if (path === '/status') {
+        if (state.blocked || state.calls >= MAX_DAILY_CALLS) return exhausted();
+        const ip = body.ip ? state.ips[body.ip] : undefined;
+        if (ip && (ip.calls >= 60 || ip.sessions >= 8)) return fail('RATE_LIMITED', 'Limite AI giornaliero di questa connessione raggiunto.', 429, state.resetAt);
+        return reply({ available: true, code: 'READY', message: 'AI gratuita disponibile', remainingCalls: MAX_DAILY_CALLS - state.calls, retryAt: state.resetAt });
+      }
+      if (path === '/block') {
+        // Ignore a late failure from a request admitted before the UTC reset.
+        if (body.resetAt === state.resetAt) state.blocked = true;
+        return save(reply({ ok: true }));
+      }
+      if (path === '/finish') { delete state.flights[body.id]; return save(reply({ ok: true })); }
+      if (state.blocked || state.calls >= MAX_DAILY_CALLS) return exhausted();
+      if (path === '/attempt') {
+        // Bound state and Turnstile verification traffic, including invalid tokens.
+        if (state.attempts >= 500) return fail('BUSY', 'Troppe richieste di accesso AI. Riprova domani.', 429, state.resetAt);
+        const ip = state.ips[body.ip] || { sessions: 0, calls: 0, last: 0 };
+        if (now - ip.last < 10_000 || ip.sessions >= 8) return fail('RATE_LIMITED', 'Troppe richieste da questa connessione. Riprova più tardi.', 429, ip.sessions >= 8 ? state.resetAt : ip.last + 10_000);
+        ip.last = now; ip.sessions++; state.ips[body.ip] = ip; state.attempts++;
+        return save(reply({ ok: true }));
+      }
+      if (path === '/session') {
+        if (Object.keys(state.sessions).length >= 100) return fail('BUSY', 'Servizio occupato. Riprova più tardi.', 429, now + 60_000);
+        const token = crypto.randomUUID() + crypto.randomUUID();
+        state.sessions[token] = { ip: body.ip, expires: now + 60 * 60_000, remaining: 80 };
+        return save(reply({ token }));
+      }
+      if (path === '/reserve') {
+        const session = Object.hasOwn(state.sessions, body.token) ? state.sessions[body.token] : undefined;
+        if (!session || session.ip !== body.ip || session.remaining <= 0) return fail('SESSION_EXPIRED', 'Verifica anti-bot scaduta. Esegui una nuova verifica e riprendi.', 401);
+        const ip = state.ips[body.ip];
+        if (!ip || ip.calls >= 60) return fail('RATE_LIMITED', 'Limite AI giornaliero di questa connessione raggiunto.', 429, state.resetAt);
+        if (Object.values(state.flights).some(f => f.ip === body.ip) || Object.keys(state.flights).length >= 3) return fail('BUSY', 'Analisi già in corso o servizio occupato. Riprova tra poco.', 429, now + 15_000);
+        const id = crypto.randomUUID();
+        state.calls++; ip.calls++; session.remaining--;
+        state.flights[id] = { ip: body.ip, expires: now + 100_000 };
+        // Reserve before inference. Errors/timeouts are NOT refunded or automatically retried.
+        return save(reply({ id, resetAt: state.resetAt }));
+      }
+      return fail('NOT_FOUND', 'Risorsa inesistente.', 404);
+    });
+  }
+}
+
+async function limitedJson(request: Request): Promise<any> {
+  if (!request.headers.get('content-type')?.startsWith('application/json')) throw new Error('BAD_BODY');
+  if (Number(request.headers.get('content-length')) > 32_000) throw new Error('BAD_BODY');
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error('BAD_BODY');
+  const decoder = new TextDecoder(); let size = 0; let text = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 32_000) { await reader.cancel(); throw new Error('BAD_BODY'); }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } finally { reader.releaseLock(); }
+}
+async function fingerprint(ip: string, secret: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${secret}:${new Date().toISOString().slice(0, 10)}:${ip}`);
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+}
+async function route(request: Request, env: Env): Promise<Response> {
+  // The flag is an operator attestation, not proof of the provider's billing plan.
+  // Enabling requires checking the account is Workers FREE. Never enable Paid/Gateway credits.
+  if (env.FREE_PLAN_CONFIRMED !== 'true' || !env.AI || !env.QUOTA || !env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET_KEY) {
+    return fail('NOT_CONFIGURED', 'AI gratuita in attesa di attivazione. Lo spoglio locale è disponibile.', 503);
+  }
+  const path = new URL(request.url).pathname;
+  const stub = env.QUOTA.get(env.QUOTA.idFromName('screenplay-free-v1'));
+  const ledger = (path: string, body?: unknown) => stub.fetch(new Request(`https://quota.internal${path}`, body === undefined ? {} : {
+    method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
+  }));
+  if (path === '/status' && request.method === 'GET') {
+    const address = request.headers.get('CF-Connecting-IP');
+    if (!address) return fail('FORBIDDEN', 'Connessione non verificabile.', 403);
+    const result = await ledger('/status', { ip: await fingerprint(address, env.TURNSTILE_SECRET_KEY) });
+    const response = reply({ ...await result.json() as object, siteKey: env.TURNSTILE_SITE_KEY }, result.status);
+    if (result.headers.has('Retry-After')) response.headers.set('Retry-After', result.headers.get('Retry-After')!);
+    return response;
+  }
+  if (request.method !== 'POST' || !['/session', '/analyze'].includes(path)) return fail('NOT_FOUND', 'Risorsa inesistente.', 404);
+  const address = request.headers.get('CF-Connecting-IP');
+  if (!address) return fail('FORBIDDEN', 'Connessione non verificabile.', 403);
+  const ip = await fingerprint(address, env.TURNSTILE_SECRET_KEY);
+  let body: any;
+  try { body = await limitedJson(request); } catch { return fail('BAD_BODY', 'Richiesta non valida o troppo grande.', 400); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('BAD_BODY', 'Richiesta non valida.', 400);
+  if (path === '/session') {
+    if (typeof body.turnstileToken !== 'string' || body.turnstileToken.length > 2048 || !body.turnstileToken) return fail('BOT_CHECK', 'Completa la verifica anti-bot.', 403);
+    const admitted = await ledger('/attempt', { ip });
+    if (!admitted.ok) return admitted;
+    const checked = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ secret: env.TURNSTILE_SECRET_KEY, response: body.turnstileToken, remoteip: address }),
+    });
+    const check = await checked.json() as any;
+    if (!check.success || check.action !== 'screenplay' || check.hostname !== new URL(request.headers.get('Origin')!).hostname) {
+      return fail('BOT_CHECK', 'Verifica anti-bot non valida o scaduta. Ripeti la verifica.', 403);
+    }
+    return ledger('/session', { ip });
+  }
+  if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > MAX_CHUNK_CHARS
+    || typeof body.token !== 'string' || !/^[0-9a-f-]{72}$/.test(body.token)) return fail('BAD_BODY', 'Testo o sessione non validi.', 400);
+  const reservation = await ledger('/reserve', { ip, token: body.token });
+  if (!reservation.ok) return reservation;
+  const { id, resetAt } = await reservation.json() as { id: string; resetAt: number };
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      env.AI.run(FREE_MODEL, {
+        messages: [{ role: 'system', content: EXTRACTION_PROMPT }, { role: 'user', content: body.text }],
+        max_tokens: MAX_OUTPUT_TOKENS, temperature: 0, stream: false,
+        response_format: { type: 'json_schema', json_schema: OUTPUT_SCHEMA },
+      }),
+      new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('AI_TIMEOUT')), 80_000); }),
+    ]);
+    const choice = result?.choices?.[0];
+    if (choice?.finish_reason === 'length') throw new Error('INVALID_AI_OUTPUT');
+    const output = choice?.message?.content ?? result?.response;
+    const parsed = typeof output === 'string' ? JSON.parse(output) : output;
+    return reply({ result: validateChunkResult(parsed, body.text), model: FREE_MODEL });
+  } catch (error) {
+    if (isFreeQuotaError(error)) {
+      await ledger('/block', { resetAt });
+      return fail('QUOTA_EXHAUSTED', 'Quota AI gratuita esaurita. L’analisi si sbloccherà al rinnovo. Nessun addebito o passaggio a modelli a pagamento.', 429, resetAt);
+    }
+    // Capacity, malformed output and timeouts are not mistaken for a daily reset.
+    return fail('AI_UNAVAILABLE', 'AI temporaneamente non disponibile o risposta non valida. I dati salvati non sono stati modificati.', 503, Date.now() + 60_000);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    await ledger('/finish', { id });
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const origin = request.headers.get('Origin') || '';
+    const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (!allowed.includes(origin)) return fail('FORBIDDEN', 'Origine non autorizzata.', 403);
+    let response: Response;
+    try {
+      response = request.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await route(request, env);
+    } catch {
+      // Storage/network/config failures fail closed. Never fall back to a paid provider.
+      response = fail('SERVICE_UNAVAILABLE', 'AI non disponibile. Riprova più tardi o usa lo spoglio locale.', 503, Date.now() + 60_000);
+    }
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type');
+    response.headers.set('Vary', 'Origin');
+    response.headers.set('Cache-Control', 'no-store');
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    return response;
+  },
+};

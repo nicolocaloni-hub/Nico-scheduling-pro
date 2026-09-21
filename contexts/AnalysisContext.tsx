@@ -1,6 +1,14 @@
 import React, { createContext, useContext, useState, useRef, ReactNode } from 'react';
 import { ImportState } from '../components/AiStatusBar';
 import { db } from '../services/store';
+import { enrichWithFreeAi, FreeAiError } from '../services/freeAiClient';
+import type { FreeAiStatus } from '../services/freeAiContract';
+
+interface FreeAiOptions {
+  workerUrl: string;
+  turnstileToken: string;
+  onBlocked: (status: FreeAiStatus) => void;
+}
 
 interface AnalysisContextType {
   importState: ImportState;
@@ -26,7 +34,7 @@ interface AnalysisContextType {
   setAnalysisStartTime: (time: number | null) => void;
   
   addLog: (msg: string) => void;
-  startAnalysis: (projectId: string) => Promise<void>;
+  startAnalysis: (projectId: string, ai?: FreeAiOptions) => Promise<void>;
   resetAnalysisState: () => void;
   saveResultsToDb: (data: any, targetProjectId: string, fileName: string, analysisInfo?: { summary: any; modelUsed?: string }) => Promise<void>;
 }
@@ -46,6 +54,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [analysisStartTime, setAnalysisStartTime] = useState<number | null>(null);
   const analysisRun = useRef(0);
   const analysisBusy = useRef(false);
+  const analysisAbort = useRef<AbortController | null>(null);
 
   const addLog = (msg: string) => {
     console.log(msg);
@@ -53,6 +62,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
   };
 
   const resetAnalysisState = () => {
+    analysisAbort.current?.abort();
     analysisRun.current++;
     analysisBusy.current = false;
     setSummary(null);
@@ -160,13 +170,15 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
       analysisInfo ? { ...analysisInfo, data, fileName } : undefined);
   };
 
-  const startAnalysis = async (projectId: string) => {
+  const startAnalysis = async (projectId: string, ai?: FreeAiOptions) => {
     if (!selectedFile || analysisBusy.current) return;
     analysisBusy.current = true;
     const run = ++analysisRun.current;
+    const controller = new AbortController();
+    analysisAbort.current = controller;
     const isCurrent = () => run === analysisRun.current && (localStorage.getItem('currentProjectId') || '') === projectId;
     
-    addLog('Lettura del PDF sul dispositivo: nessun invio a servizi AI.');
+    addLog(ai ? 'Lettura locale del PDF; il testo verrà analizzato da Cloudflare AI gratuita.' : 'Lettura del PDF sul dispositivo: nessun invio a servizi AI.');
     setImportState('uploading');
     setError(null);
 
@@ -174,9 +186,18 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
       setImportState('analyzing');
       setAnalysisStartTime(Date.now());
       const { analyzeScriptLocally } = await import('../services/localScriptAnalysis');
-      const result = await analyzeScriptLocally(selectedFile, message => {
+      let result = await analyzeScriptLocally(selectedFile, message => {
         if (isCurrent()) addLog(message);
       });
+      if (!isCurrent()) return;
+      if (ai) {
+        result = await enrichWithFreeAi(result, { ...ai, signal: controller.signal,
+          onProgress: message => {
+            if (!isCurrent()) { controller.abort(); return; }
+            addLog(message);
+          },
+        });
+      }
       if (!isCurrent()) return;
 
       if (projectId) {
@@ -186,7 +207,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
       // Only update UI if the user hasn't switched to a different project
       const currentPid = localStorage.getItem('currentProjectId') || '';
       if (currentPid === projectId) {
-        addLog('Analisi locale completata. Controlla l’anteprima dello spoglio.');
+        addLog('Analisi completata. Controlla l’anteprima dello spoglio.');
         setModelUsed(result.modelUsed);
         setSummary(result.summary);
         setPreviewData(result.data);
@@ -198,6 +219,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
       console.error("Analysis failed:", err);
       const currentPid = localStorage.getItem('currentProjectId') || '';
       if (currentPid === projectId && run === analysisRun.current) {
+        if (err instanceof FreeAiError) ai?.onBlocked(err.status);
         setError(err.message || "Errore sconosciuto durante l'analisi.");
         setImportState('error');
         addLog(`[CRITICAL] ${err.message}`);
