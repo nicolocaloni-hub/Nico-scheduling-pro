@@ -27,7 +27,7 @@ const translations = {
     odg_desc: 'Creazione e gestione degli ordini del giorno, convocazioni e note di produzione.',
     
     // Dashboard
-    welcome_back: 'Bentornato, Producer',
+    welcome_back: 'Bentornato',
     new_btn: 'Nuovo',
     scenes: 'Scene',
     pages: 'Pagine',
@@ -111,7 +111,7 @@ const translations = {
     odg_desc: 'Creation and management of call sheets, call times and production notes.',
     
     // Dashboard
-    welcome_back: 'Welcome back, Producer',
+    welcome_back: 'Welcome back',
     new_btn: 'New',
     scenes: 'Scenes',
     pages: 'Pages',
