@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from './Button';
 import { ProductionType } from '../types';
 import { useTranslation } from '../services/i18n';
+import { ChevronDown } from 'lucide-react';
 
 interface CreateProjectModalProps {
   onClose: () => void;
@@ -47,7 +48,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ onClose,
                             <option value={ProductionType.Short}>Cortometraggio</option>
                         </select>
                         <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none text-gray-500">
-                            <i className="fa-solid fa-chevron-down text-xs"></i>
+                            <ChevronDown size="1em" className="inline-block align-[-0.125em] text-xs" aria-hidden="true" />
                         </div>
                     </div>
                 </div>

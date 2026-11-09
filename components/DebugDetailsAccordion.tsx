@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronRight } from 'lucide-react';
 
 interface DebugDetailsAccordionProps {
   logs: string[];
@@ -24,7 +25,7 @@ export const DebugDetailsAccordion: React.FC<DebugDetailsAccordionProps> = ({
         }`}
       >
         <span className="flex items-center gap-2">
-          <i className={`fa-solid fa-chevron-right transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+          <ChevronRight size="1em" className={`inline-block align-[-0.125em] transition-transform ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
           {error ? 'ERRORE - Mostra Dettagli Tecnici' : 'Dettagli Tecnici & Log'}
         </span>
         {logs.length > 0 && <span className="opacity-50">{logs.length} eventi</span>}

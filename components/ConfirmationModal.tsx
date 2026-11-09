@@ -1,4 +1,5 @@
 import React from 'react';
+import { Trash2, TriangleAlert } from 'lucide-react';
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -26,7 +27,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden transform transition-all animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-300">
         <div className="p-6 text-center">
           <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 mx-auto flex items-center justify-center mb-4">
-            <i className="fa-solid fa-triangle-exclamation text-xl"></i>
+            <TriangleAlert size="1em" className="inline-block align-[-0.125em] text-xl" aria-hidden="true" />
           </div>
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">
             {title}
@@ -45,7 +46,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               onClick={onConfirm}
               className="px-4 py-3 rounded-xl font-black text-white bg-red-600 hover:bg-red-700 transition-all shadow-lg shadow-red-600/20 uppercase tracking-wider text-xs flex items-center justify-center gap-2"
             >
-              <i className="fa-solid fa-trash"></i> {confirmText}
+              <Trash2 size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" /> {confirmText}
             </button>
           </div>
         </div>

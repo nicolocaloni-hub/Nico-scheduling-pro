@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { CalendarEvent, Scene } from '../types';
 import { db } from '../services/store';
 import { Button } from './Button';
+import { CalendarX, Clock, Film, Plus, Trash2, X } from 'lucide-react';
 
 interface DayEventsSheetProps {
   date: string;
@@ -91,7 +92,7 @@ export const DayEventsSheet: React.FC<DayEventsSheetProps> = ({
             </p>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center text-gray-400 hover:text-white">
-            <i className="fa-solid fa-times"></i>
+            <X size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" />
           </button>
         </div>
 
@@ -107,14 +108,14 @@ export const DayEventsSheet: React.FC<DayEventsSheetProps> = ({
                   </span>
                 </div>
                 <div className="w-8 h-8 rounded-full bg-indigo-500/20 flex items-center justify-center">
-                  <i className="fa-solid fa-film text-indigo-400"></i>
+                  <Film size="1em" className="inline-block align-[-0.125em] text-indigo-400" aria-hidden="true" />
                 </div>
              </div>
           )}
 
           {events.length === 0 && scenes.length === 0 && !isAdding && (
             <div className="text-center py-10 text-gray-500">
-              <i className="fa-regular fa-calendar-xmark text-4xl mb-3 opacity-50"></i>
+              <CalendarX size="1em" className="inline-block align-[-0.125em] text-4xl mb-3 opacity-50" aria-hidden="true" />
               <p>Nessun evento o scena per questo giorno.</p>
             </div>
           )}
@@ -128,7 +129,7 @@ export const DayEventsSheet: React.FC<DayEventsSheetProps> = ({
                   </h3>
                   {event.time && (
                     <p className="text-xs font-mono text-gray-400 mt-1">
-                      <i className="fa-regular fa-clock mr-1"></i>{event.time}
+                      <Clock size="1em" className="inline-block align-[-0.125em] mr-1" aria-hidden="true" />{event.time}
                     </p>
                   )}
                   {event.scenes && event.scenes.length > 0 && (
@@ -143,7 +144,7 @@ export const DayEventsSheet: React.FC<DayEventsSheetProps> = ({
                   {event.notes && <p className="text-sm text-gray-400 mt-2 italic">{event.notes}</p>}
                 </div>
                 <button onClick={() => handleDelete(event.id)} className="text-gray-600 hover:text-red-400 p-1">
-                  <i className="fa-solid fa-trash text-xs"></i>
+                  <Trash2 size="1em" className="inline-block align-[-0.125em] text-xs" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -212,7 +213,7 @@ export const DayEventsSheet: React.FC<DayEventsSheetProps> = ({
         {!isAdding && (
           <div className="p-4 border-t border-gray-800 bg-gray-900">
             <Button onClick={() => setIsAdding(true)} className="w-full py-3 text-base">
-              <i className="fa-solid fa-plus mr-2"></i> Aggiungi Evento
+              <Plus size="1em" className="inline-block align-[-0.125em] mr-2" aria-hidden="true" /> Aggiungi Evento
             </Button>
           </div>
         )}

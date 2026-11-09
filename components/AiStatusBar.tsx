@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { FileText, Laptop } from 'lucide-react';
 
 export type ImportState = 'idle' | 'selected' | 'uploading' | 'analyzing' | 'done' | 'error';
 
@@ -74,7 +75,7 @@ export const AiStatusBar: React.FC<AiStatusBarProps> = ({ status, fileName, mode
 
         {/* Filename */}
         <div className="flex items-center gap-2 min-w-0">
-          <i className="fa-solid fa-file-pdf opacity-70 text-sm" />
+          <FileText size="1em" className="inline-block align-[-0.125em] opacity-70 text-sm" aria-hidden="true" />
           <span className="text-sm font-medium truncate opacity-90" title={fileName || ''}>
             {fileName || 'Nessun file selezionato'}
           </span>
@@ -85,7 +86,7 @@ export const AiStatusBar: React.FC<AiStatusBarProps> = ({ status, fileName, mode
         {/* Model Info */}
         {model && (
           <div className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded bg-black/20">
-            <i className="fa-solid fa-laptop text-[10px] opacity-70" />
+            <Laptop size="1em" className="inline-block align-[-0.125em] text-[10px] opacity-70" aria-hidden="true" />
             <span className="text-[10px] font-mono opacity-80">{model}</span>
           </div>
         )}

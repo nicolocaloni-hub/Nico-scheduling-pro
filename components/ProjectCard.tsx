@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { Clapperboard, Trash2 } from 'lucide-react';
 import { Project, ProductionType } from '../types';
 import { useTranslation } from '../services/i18n';
 import { useLongPress } from '../hooks/useLongPress';
@@ -35,7 +35,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project, onOpen, onDel
         <div className="flex justify-between items-start mb-6 relative z-10">
             {/* Icona Progetto */}
             <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-gray-700/50 flex items-center justify-center text-2xl font-bold text-gray-600 dark:text-gray-400 group-hover:bg-primary-600 group-hover:text-white transition-colors">
-                <i className="fa-solid fa-clapperboard"></i>
+                <Clapperboard size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" />
                 <span className="absolute text-[10px] font-black mt-1">{project.code}</span>
             </div>
             

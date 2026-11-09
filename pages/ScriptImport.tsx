@@ -13,6 +13,7 @@ import { useAnalysis } from '../contexts/AnalysisContext';
 import { FreeAiPanel } from '../components/FreeAiPanel';
 import { getFreeAiStatus, loadFreeAiUrl, NOT_CONFIGURED } from '../services/freeAiClient';
 import type { FreeAiStatus } from '../services/freeAiContract';
+import { FileText, Plus, SquarePen } from 'lucide-react';
 
 export const ScriptImport: React.FC = () => {
   const navigate = useNavigate();
@@ -258,7 +259,7 @@ export const ScriptImport: React.FC = () => {
           {/* Picker Compatto */}
           <div className="bg-white dark:bg-gray-800/50 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 flex items-center justify-between shadow-xl">
             <div className="flex items-center gap-3 overflow-hidden mr-4">
-              <i className="fa-solid fa-file-pdf text-red-500 text-2xl flex-shrink-0"></i>
+              <FileText size="1em" className="inline-block align-[-0.125em] text-red-500 text-2xl flex-shrink-0" aria-hidden="true" />
               <span className="text-base font-bold text-gray-900 dark:text-white truncate">
                 {selectedFile ? selectedFile.name : t('no_file_selected')}
               </span>
@@ -304,7 +305,7 @@ export const ScriptImport: React.FC = () => {
             {importState === 'done' && !projectId && (
                 <div className="flex justify-center mb-8">
                     <Button onClick={() => setShowCreateModal(true)} className="flex items-center gap-2 text-lg px-8 py-4 shadow-xl shadow-primary-500/20">
-                        <i className="fa-solid fa-plus"></i>
+                        <Plus size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" />
                         {t('create_project')}
                     </Button>
                 </div>
@@ -331,7 +332,7 @@ export const ScriptImport: React.FC = () => {
               onClick={() => navigate('/stripboard/manual/create')}
               className="w-full py-4 text-base font-bold"
             >
-              <i className="fa-solid fa-pen-to-square mr-2"></i> {t('create_new_pdl')}
+              <SquarePen size="1em" className="inline-block align-[-0.125em] mr-2" aria-hidden="true" /> {t('create_new_pdl')}
             </Button>
           </div>
       </div>

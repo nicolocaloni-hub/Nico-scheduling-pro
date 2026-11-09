@@ -6,6 +6,7 @@ import { Stripboard, Scene, Project, ProductionElement } from '../types';
 import { Button } from '../components/Button';
 import { PlanAccordionItem } from '../components/PlanAccordionItem';
 import { ConfirmationModal } from '../components/ConfirmationModal';
+import { ChevronRight, ClipboardList } from 'lucide-react';
 
 export const StripboardView: React.FC = () => {
     const navigate = useNavigate();
@@ -118,7 +119,7 @@ export const StripboardView: React.FC = () => {
         return (
             <div className="max-w-4xl mx-auto p-8 text-center space-y-6">
                 <div className="w-20 h-20 bg-gray-800 rounded-full flex items-center justify-center mx-auto">
-                    <i className="fa-solid fa-clipboard-list text-3xl text-gray-600"></i>
+                    <ClipboardList size="1em" className="inline-block align-[-0.125em] text-3xl text-gray-600" aria-hidden="true" />
                 </div>
                 <div>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Nessun Piano di Lavorazione</h2>
@@ -144,7 +145,7 @@ export const StripboardView: React.FC = () => {
                     </button>
                     <div className="flex items-center gap-2 text-sm text-gray-500">
                        <span>{project?.name || 'Progetto'}</span>
-                       <i className="fa-solid fa-chevron-right text-[10px]"></i>
+                       <ChevronRight size="1em" className="inline-block align-[-0.125em] text-[10px]" aria-hidden="true" />
                        <span className="text-gray-900 dark:text-white font-bold uppercase tracking-wider">PDL</span>
                     </div>
                 </div>
