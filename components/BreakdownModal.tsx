@@ -235,7 +235,7 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
               <p className="text-xs text-gray-500 dark:text-gray-400">Script Breakdown Sheet</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
+          <button onClick={onClose} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
             <X size="1em" className="inline-block align-[-0.125em] text-xl" aria-hidden="true" />
           </button>
         </div>
@@ -243,7 +243,7 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
         <div className="flex-1 overflow-y-auto p-8 space-y-8">
           {view === 'days' ? (
             <div className="space-y-4">
-              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+              <h4 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest flex items-center gap-2">
                 <Calendar size={14} /> Seleziona Giornata
               </h4>
               
@@ -294,7 +294,7 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between mb-4">
-                <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                <h4 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest flex items-center gap-2">
                   <FileText size={14} /> Scene del Giorno {days.indexOf(selectedDay) + 1}
                 </h4>
                 <button 

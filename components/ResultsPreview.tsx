@@ -93,10 +93,10 @@ export const ResultsPreview: React.FC<ResultsPreviewProps> = ({ summary, preview
 const StatCard = ({ label, value, emoji, color, onClick }: { label: string, value: number, emoji: string, color: string, onClick: () => void }) => (
   <button type="button"
     onClick={onClick}
-    className="bg-gray-800 rounded-xl p-4 border border-gray-700 flex items-center justify-between shadow-lg cursor-pointer hover:bg-gray-700 transition-all text-left"
+    className="bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700 flex items-center justify-between shadow-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-left"
   >
     <div>
-      <p className="text-2xl font-black text-white">{value}</p>
+      <p className="text-2xl font-black text-gray-900 dark:text-white">{value}</p>
       <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">{label}</p>
     </div>
     <div className={`text-2xl ${color} opacity-80`}>

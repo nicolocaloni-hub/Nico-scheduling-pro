@@ -14,6 +14,7 @@ const PropsPage = lazy(() => import('./pages/PropsPage').then(m => ({ default: m
 const ManualStripboardCreate = lazy(() => import('./pages/ManualStripboardCreate').then(m => ({ default: m.ManualStripboardCreate })));
 const LandingPage = lazy(() => import('./pages/LandingPage').then(m => ({ default: m.LandingPage })));
 const ODGPage = lazy(() => import('./pages/ODGPage').then(m => ({ default: m.ODGPage })));
+const DoodPage = lazy(() => import('./pages/DoodPage').then(m => ({ default: m.DoodPage })));
 import { AnalysisProvider } from './contexts/AnalysisContext';
 
 class ErrorBoundary extends Component<{children: ReactNode}, {hasError: boolean, error: Error | null}> {
@@ -66,6 +67,7 @@ const App: React.FC = () => {
             <Route path="/stripboard" element={<Layout><StripboardView /></Layout>} />
             <Route path="/stripboard/manual/create" element={<Layout><ManualStripboardCreate /></Layout>} />
             <Route path="/calendar" element={<Layout><CalendarPage /></Layout>} />
+            <Route path="/dood" element={<Layout><DoodPage /></Layout>} />
             <Route path="/scenes" element={<Layout><ScenesPage /></Layout>} />
             <Route path="/characters" element={<Layout><CharactersPage /></Layout>} />
             <Route path="/locations" element={<Layout><LocationsPage /></Layout>} />

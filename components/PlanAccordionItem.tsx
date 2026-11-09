@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronDown, Printer, Rows3, Columns3, CalendarPlus, ListChecks } from 'lucide-react';
+import { ChevronDown, Printer, Rows3, Columns3, CalendarPlus, ListChecks, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Stripboard, Scene, Strip, ElementCategory, ProductionElement, PrintSetup } from '../types';
 import { db } from '../services/store';
 import { SceneEditorModal } from './SceneEditorModal';
@@ -11,7 +12,8 @@ import { useLongPress } from '../hooks/useLongPress';
 import { AddDayModal } from './AddDayModal';
 import { BreakdownModal } from './BreakdownModal';
 import { DragDropContext, DropResult } from '@hello-pangea/dnd';
-import { stripTone, TONE_PDF, formatEighths } from '../lib/strips';
+import { stripTone, TONE_PDF, formatEighths, collectShootDays, parseDay } from '../lib/strips';
+import { buildDood, doodConflicts } from '../lib/dood';
 import { ListView, DaysView, StripLegend, StripView, totalEighths } from './StripboardViews';
 
 // PDF strip colours, same convention as the on-screen stripboard.
@@ -85,14 +87,7 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
 
   // Compute derived state
   const { groupedStrips, allDays, sortedStrips, unscheduledStrips } = useMemo(() => {
-    const daysSet = new Set<string>(board.shootingDays || []);
-    if (project && project.shootDays) {
-        project.shootDays.forEach((d: string) => daysSet.add(d));
-    }
-    Object.values(scenes).forEach((s: Scene) => {
-      if (s.shootDay) daysSet.add(s.shootDay);
-    });
-    const sortedDays = Array.from(daysSet).sort();
+    const sortedDays = collectShootDays(board, project, Object.values(scenes));
 
     const realStrips = board.strips.filter(s => !s.isDayBreak && scenes[s.sceneId]);
 
@@ -478,6 +473,11 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
     .map(e => e!.name)
     .join(', ');
 
+  const conflicts = useMemo(
+    () => doodConflicts(buildDood(allDays, elements.filter(e => e.category === ElementCategory.Cast), Object.values(scenes))),
+    [allDays, elements, scenes],
+  );
+
   const scheduledEighths = allDays.reduce((sum, d) => sum + totalEighths(groupedStrips[d] || [], scenes), 0);
   const viewProps = {
     days: allDays, grouped: groupedStrips, unscheduled: unscheduledStrips, scenes,
@@ -517,6 +517,9 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
               </button>
             </div>
             <div className="flex-1" />
+            <Link to="/dood" className={secondaryBtn}>
+              <Users size={16} aria-hidden="true" /> Day Out of Days
+            </Link>
             <button type="button" onClick={() => setShowBreakdownModal(true)} className={secondaryBtn}>
               <ListChecks size={16} aria-hidden="true" /> Spoglio
             </button>
@@ -528,6 +531,19 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
               <CalendarPlus size={16} aria-hidden="true" /> Giornate
             </button>
           </div>
+
+          {conflicts.length > 0 && (
+            <div role="alert" className="rounded-lg border border-orange-300 bg-orange-50 dark:bg-orange-950/40 dark:border-orange-800 px-4 py-3 text-sm text-orange-950 dark:text-orange-100">
+              <strong>{conflicts.length === 1 ? 'Conflitto di disponibilità' : `${conflicts.length} conflitti di disponibilità`}:</strong>
+              <ul className="mt-1 space-y-0.5">
+                {conflicts.map(c => (
+                  <li key={`${c.memberId}-${c.day}`}>
+                    {c.name} non è disponibile {parseDay(c.day).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}, ma è in scena {c.scenes.join(', ')}.
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <StripLegend />
 
