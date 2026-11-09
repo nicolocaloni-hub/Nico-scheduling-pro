@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronDown, Printer, Rows3, Columns3, CalendarPlus, ListChecks, Users } from 'lucide-react';
+import { ChevronDown, Printer, Rows3, Columns3, CalendarPlus, ListChecks, Users, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Stripboard, Scene, Strip, ElementCategory, ProductionElement, PrintSetup } from '../types';
 import { db } from '../services/store';
@@ -14,6 +14,7 @@ import { BreakdownModal } from './BreakdownModal';
 import { DragDropContext, DropResult } from '@hello-pangea/dnd';
 import { stripTone, TONE_PDF, formatEighths, collectShootDays, parseDay } from '../lib/strips';
 import { buildDood, doodConflicts } from '../lib/dood';
+import { scheduleCsv, downloadText } from '../lib/reports';
 import { ListView, DaysView, StripLegend, StripView, totalEighths } from './StripboardViews';
 
 // PDF strip colours, same convention as the on-screen stripboard.
@@ -478,6 +479,15 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
     [allDays, elements, scenes],
   );
 
+  const exportScheduleCsv = () => {
+    const sceneOf = (s: Strip) => scenes[s.sceneId];
+    const days = allDays.map((day, i) => ({
+      day, label: `G${i + 1}`,
+      scenes: (groupedStrips[day] || []).map(sceneOf).filter(Boolean),
+    }));
+    downloadText(scheduleCsv(days, unscheduledStrips.map(sceneOf).filter(Boolean), s => castOf(s as Scene)), `${displayName}_PDL.csv`);
+  };
+
   const scheduledEighths = allDays.reduce((sum, d) => sum + totalEighths(groupedStrips[d] || [], scenes), 0);
   const viewProps = {
     days: allDays, grouped: groupedStrips, unscheduled: unscheduledStrips, scenes,
@@ -522,6 +532,9 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
             </Link>
             <button type="button" onClick={() => setShowBreakdownModal(true)} className={secondaryBtn}>
               <ListChecks size={16} aria-hidden="true" /> Spoglio
+            </button>
+            <button type="button" onClick={exportScheduleCsv} className={secondaryBtn}>
+              <Download size={16} aria-hidden="true" /> Excel
             </button>
             <button type="button" onClick={() => setShowPrintSetup(true)} className={secondaryBtn} title={t('download_pdf')}>
               <Printer size={16} aria-hidden="true" /> Stampa PDL

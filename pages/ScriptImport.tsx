@@ -178,9 +178,10 @@ export const ScriptImport: React.FC = () => {
     // Update the selected file synchronously: after an error, a fast click must
     // never start a second analysis of the previous PDF.
       try {
-        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        const name = file.name.toLowerCase();
+        if (file.type !== 'application/pdf' && !name.endsWith('.pdf') && !name.endsWith('.docx')) {
           setSelectedFile(null);
-          setError("Il file deve essere un PDF.");
+          setError("Il file deve essere un PDF o un documento Word (.docx).");
           setImportState('error');
           return;
         }
@@ -271,8 +272,8 @@ export const ScriptImport: React.FC = () => {
                 ref={fileInputRef}
                 type="file" 
                 className="sr-only"
-                accept=".pdf,application/pdf"
-                aria-label="Seleziona sceneggiatura PDF"
+                accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                aria-label="Seleziona sceneggiatura PDF o DOCX"
                 onClick={event => { event.currentTarget.value = ''; }}
                 onChange={handleFileChange} 
                 disabled={importState === 'analyzing' || importState === 'uploading'} 
