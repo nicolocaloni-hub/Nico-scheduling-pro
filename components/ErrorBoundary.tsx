@@ -1,5 +1,6 @@
 
 import React, { ErrorInfo, ReactNode } from 'react';
+import { TriangleAlert } from 'lucide-react';
 
 interface Props {
   children: ReactNode;
@@ -33,7 +34,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
         <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
           <div className="bg-gray-800 border border-red-500/30 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl">
             <div className="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center mx-auto text-red-500">
-              <i className="fa-solid fa-triangle-exclamation text-4xl"></i>
+              <TriangleAlert size="1em" className="inline-block align-[-0.125em] text-4xl" aria-hidden="true" />
             </div>
             <div className="space-y-2">
               <h2 className="text-2xl font-bold text-white">Ops! Qualcosa è andato storto</h2>

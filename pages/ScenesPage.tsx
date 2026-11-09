@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../services/store';
 import { Scene } from '../types';
-import { ChevronUp, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 
 export const ScenesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -40,7 +40,7 @@ export const ScenesPage: React.FC = () => {
     <div className="max-w-4xl mx-auto py-8 px-4 h-[calc(100vh-80px)] flex flex-col">
       <header className="mb-6 flex items-center gap-4">
         <button onClick={() => navigate(-1)} className="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors">
-          <i className="fa-solid fa-arrow-left text-xl"></i>
+          <ArrowLeft size="1em" className="inline-block align-[-0.125em] text-xl" aria-hidden="true" />
         </button>
         <div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white">Scene ({scenes.length})</h1>

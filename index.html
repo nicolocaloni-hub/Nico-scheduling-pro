@@ -4,45 +4,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Smart Set Scheduling Pro - Pianificazione AI</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        darkMode: 'class',
-        theme: {
-          extend: {
-            colors: {
-              gray: {
-                850: '#1f2937',
-                900: '#111827',
-                950: '#030712',
-              },
-              primary: {
-                500: '#3b82f6',
-                600: '#2563eb',
-              },
-              strip: {
-                int: '#ffffff',
-                ext: '#fef3c7', // yellow-100
-                night: '#1e3a8a', // blue-900
-                day: '#ffffff', 
-              }
-            }
-          }
-        }
-      }
-    </script>
     <script>
       window.process = window.process || { env: {} };
     </script>
-    <style>
-      body {
-        -webkit-tap-highlight-color: transparent;
-      }
-      .no-scrollbar::-webkit-scrollbar { display: none; }
-      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    </style>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
   </head>
   <body>
     <div id="root"></div>

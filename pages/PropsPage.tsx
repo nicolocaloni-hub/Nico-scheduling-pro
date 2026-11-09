@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { db } from '../services/store';
 import { ProductionElement, ElementCategory } from '../types';
 import { Button } from '../components/Button';
+import { ArrowLeft, PackageOpen, Plus, Sparkles } from 'lucide-react';
 
 export const PropsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -112,7 +113,7 @@ export const PropsPage: React.FC = () => {
       <header className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate(-1)} className="text-gray-400 hover:text-white">
-            <i className="fa-solid fa-arrow-left text-xl"></i>
+            <ArrowLeft size="1em" className="inline-block align-[-0.125em] text-xl" aria-hidden="true" />
           </button>
           <div>
             <h1 className="text-2xl font-black text-white">Props ({propsList.length})</h1>
@@ -120,7 +121,7 @@ export const PropsPage: React.FC = () => {
           </div>
         </div>
         <Button onClick={() => setShowAddModal(true)} className="w-10 h-10 rounded-full p-0 flex items-center justify-center">
-          <i className="fa-solid fa-plus"></i>
+          <Plus size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" />
         </Button>
       </header>
 
@@ -132,7 +133,7 @@ export const PropsPage: React.FC = () => {
              {(loadingSuggestions || suggestions.length > 0) && (
                <div className="bg-blue-900/20 border border-blue-800/50 rounded-xl p-4 text-left animate-in fade-in slide-in-from-bottom-2">
                  <h3 className="text-blue-300 font-bold text-sm mb-2 flex items-center gap-2">
-                   <i className="fa-solid fa-wand-magic-sparkles"></i> Suggerimenti dell'AI:
+                   <Sparkles size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" /> Suggerimenti dell'AI:
                  </h3>
                  {loadingSuggestions ? (
                    <div className="text-xs text-blue-400 animate-pulse">Analisi contesto in corso...</div>
@@ -159,7 +160,7 @@ export const PropsPage: React.FC = () => {
           {propsList.map(prop => (
             <div key={prop.id} className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex items-center gap-4">
               <div className="w-10 h-10 rounded-full bg-green-900/30 flex items-center justify-center text-green-400 border border-green-500/20">
-                <i className="fa-solid fa-box-open"></i>
+                <PackageOpen size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" />
               </div>
               <div>
                 <h3 className="font-bold text-white text-lg">{prop.name}</h3>

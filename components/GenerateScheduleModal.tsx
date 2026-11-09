@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { CalendarEvent } from '../types';
 import { db } from '../services/store';
 import { Button } from './Button';
+import { ArrowRight, X } from 'lucide-react';
 
 interface GenerateScheduleModalProps {
   projectId: string;
@@ -66,7 +67,7 @@ export const GenerateScheduleModal: React.FC<GenerateScheduleModalProps> = ({ pr
         <div className="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-950/50">
           <h3 className="font-bold text-white">Genera Calendario Riprese</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-white">
-            <i className="fa-solid fa-times"></i>
+            <X size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" />
           </button>
         </div>
 
@@ -96,7 +97,7 @@ export const GenerateScheduleModal: React.FC<GenerateScheduleModalProps> = ({ pr
               </div>
               <div className="pt-4">
                 <Button onClick={handleDateRangeSubmit} disabled={!startDate || !endDate} className="w-full">
-                  Avanti <i className="fa-solid fa-arrow-right ml-2"></i>
+                  Avanti <ArrowRight size="1em" className="inline-block align-[-0.125em] ml-2" aria-hidden="true" />
                 </Button>
               </div>
             </div>

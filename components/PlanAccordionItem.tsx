@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { CalendarDays, CalendarCheck, Printer, Settings, ChevronUp, ChevronDown } from 'lucide-react';
+import { Calendar, CalendarCheck, CalendarDays, ChevronDown, ChevronUp, FileText, Printer, Settings } from 'lucide-react';
 import { Stripboard, Scene, Strip, ElementCategory, ProductionElement, PrintSetup } from '../types';
 import { db } from '../services/store';
 import { SceneEditorModal } from './SceneEditorModal';
@@ -579,14 +579,14 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
           <div>
             <h3 className="font-bold text-gray-900 dark:text-white text-lg">{displayName}</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2 mt-1">
-              <span><i className="fa-regular fa-calendar mr-1"></i>{allDays.length} {t('days')}</span>
+              <span><Calendar size="1em" className="inline-block align-[-0.125em] mr-1" aria-hidden="true" />{allDays.length} {t('days')}</span>
               <span className="w-1 h-1 rounded-full bg-gray-300 dark:bg-gray-600"></span>
-              <span><i className="fa-solid fa-file-lines mr-1"></i>{totalPages.toFixed(1)} {t('pages')}</span>
+              <span><FileText size="1em" className="inline-block align-[-0.125em] mr-1" aria-hidden="true" />{totalPages.toFixed(1)} {t('pages')}</span>
             </p>
           </div>
         </div>
         <div className="text-gray-400 dark:text-gray-500">
-          <i className={`fa-solid fa-chevron-down transition-transform ${isOpen ? 'rotate-180' : ''}`}></i>
+          <ChevronDown size="1em" className={`inline-block align-[-0.125em] transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
         </div>
       </div>
 

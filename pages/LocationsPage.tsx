@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../services/store';
 import { ProductionElement, ElementCategory } from '../types';
+import { ArrowLeft, MapPin } from 'lucide-react';
 
 export const LocationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ export const LocationsPage: React.FC = () => {
     <div className="max-w-4xl mx-auto py-8 px-4 h-[calc(100vh-80px)] flex flex-col">
       <header className="mb-6 flex items-center gap-4">
         <button onClick={() => navigate(-1)} className="text-gray-400 hover:text-white">
-          <i className="fa-solid fa-arrow-left text-xl"></i>
+          <ArrowLeft size="1em" className="inline-block align-[-0.125em] text-xl" aria-hidden="true" />
         </button>
         <div>
           <h1 className="text-2xl font-black text-white">Location ({locations.length})</h1>
@@ -39,7 +40,7 @@ export const LocationsPage: React.FC = () => {
           {locations.map(loc => (
             <div key={loc.id} className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex items-center gap-4">
               <div className="w-10 h-10 rounded-full bg-yellow-900/30 flex items-center justify-center text-yellow-400 border border-yellow-500/20">
-                <i className="fa-solid fa-location-dot"></i>
+                <MapPin size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" />
               </div>
               <div>
                 <h3 className="font-bold text-white text-lg">{loc.name}</h3>

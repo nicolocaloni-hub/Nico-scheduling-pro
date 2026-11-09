@@ -6,7 +6,7 @@ import { Stripboard, Scene, ProductionElement, ElementCategory, IntExt, DayNight
 import { SceneEditorModal } from './SceneEditorModal';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { FileText, Calendar, CheckCircle2, Info } from 'lucide-react';
+import { Calendar, CheckCircle2, FileText, Info, X } from 'lucide-react';
 
 interface BreakdownModalProps {
   board: Stripboard;
@@ -236,7 +236,7 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
             </div>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
-            <i className="fa-solid fa-xmark text-xl"></i>
+            <X size="1em" className="inline-block align-[-0.125em] text-xl" aria-hidden="true" />
           </button>
         </div>
         

@@ -1,19 +1,19 @@
 
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import React, { Component, ErrorInfo, ReactNode, Suspense, lazy } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
-import { Dashboard } from './pages/Dashboard';
-import { ScriptImport } from './pages/ScriptImport';
-import { StripboardView } from './pages/Stripboard';
-import { CalendarPage } from './pages/CalendarPage';
+const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
+const ScriptImport = lazy(() => import('./pages/ScriptImport').then(m => ({ default: m.ScriptImport })));
+const StripboardView = lazy(() => import('./pages/Stripboard').then(m => ({ default: m.StripboardView })));
+const CalendarPage = lazy(() => import('./pages/CalendarPage').then(m => ({ default: m.CalendarPage })));
 
-import { ScenesPage } from './pages/ScenesPage';
-import { CharactersPage } from './pages/CharactersPage';
-import { LocationsPage } from './pages/LocationsPage';
-import { PropsPage } from './pages/PropsPage';
-import { ManualStripboardCreate } from './pages/ManualStripboardCreate';
-import { LandingPage } from './pages/LandingPage';
-import { ODGPage } from './pages/ODGPage';
+const ScenesPage = lazy(() => import('./pages/ScenesPage').then(m => ({ default: m.ScenesPage })));
+const CharactersPage = lazy(() => import('./pages/CharactersPage').then(m => ({ default: m.CharactersPage })));
+const LocationsPage = lazy(() => import('./pages/LocationsPage').then(m => ({ default: m.LocationsPage })));
+const PropsPage = lazy(() => import('./pages/PropsPage').then(m => ({ default: m.PropsPage })));
+const ManualStripboardCreate = lazy(() => import('./pages/ManualStripboardCreate').then(m => ({ default: m.ManualStripboardCreate })));
+const LandingPage = lazy(() => import('./pages/LandingPage').then(m => ({ default: m.LandingPage })));
+const ODGPage = lazy(() => import('./pages/ODGPage').then(m => ({ default: m.ODGPage })));
 import { AnalysisProvider } from './contexts/AnalysisContext';
 
 class ErrorBoundary extends Component<{children: ReactNode}, {hasError: boolean, error: Error | null}> {
@@ -56,6 +56,7 @@ const App: React.FC = () => {
     <ErrorBoundary>
       <AnalysisProvider>
         <HashRouter>
+          <Suspense fallback={<div className="min-h-screen bg-gray-50 dark:bg-gray-900" />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/projects" element={<Layout><Dashboard /></Layout>} />
@@ -71,6 +72,7 @@ const App: React.FC = () => {
             <Route path="/props" element={<Layout><PropsPage /></Layout>} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
+          </Suspense>
         </HashRouter>
       </AnalysisProvider>
     </ErrorBoundary>
