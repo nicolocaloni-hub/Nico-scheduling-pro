@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "test": "node --experimental-transform-types --test services/*.test.ts lib/**/*.test.ts cloudflare/*.test.ts"
+    "test": "node --experimental-transform-types --test services/*.test.ts lib/*.test.ts lib/*/*.test.ts cloudflare/*.test.ts"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",
