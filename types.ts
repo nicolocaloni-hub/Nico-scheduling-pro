@@ -74,7 +74,9 @@ export interface ProductionElement {
   projectId: string;
   name: string;
   category: ElementCategory;
-  castId?: number; 
+  castId?: number;
+  /** Cast only: days (YYYY-MM-DD) the actor cannot shoot. */
+  unavailableDays?: string[];
 }
 
 export interface ScriptVersion {

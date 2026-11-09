@@ -59,6 +59,17 @@ export const formatEighths = (eighths: number): string => {
   return whole ? `${whole} ${rest}/8` : `${rest}/8`;
 };
 
+/** All shooting days of a plan: the board's, the project's and any day a scene is assigned to. */
+export const collectShootDays = (
+  board: { shootingDays?: string[] } | undefined,
+  project: { shootDays?: string[] } | null | undefined,
+  scenes: { shootDay?: string }[],
+): string[] => {
+  const set = new Set<string>([...(board?.shootingDays || []), ...(project?.shootDays || [])]);
+  scenes.forEach(s => { if (s.shootDay) set.add(s.shootDay); });
+  return Array.from(set).sort();
+};
+
 /** Parse a stored YYYY-MM-DD as a local calendar day (no UTC shift). */
 export const parseDay = (day: string): Date => {
   const [y, m, d] = day.split('-').map(Number);

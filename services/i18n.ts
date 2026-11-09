@@ -17,6 +17,7 @@ const translations = {
     nav_odg: 'Ordine del giorno',
     nav_odg_short: 'ODG',
     nav_settings: 'Impostazioni',
+    nav_dood: 'Day Out of Days',
     
     // Landing Page
     landing_subtitle: 'Strumenti professionali per la gestione della produzione cinematografica.',
@@ -100,6 +101,7 @@ const translations = {
     nav_odg: 'Call sheet',
     nav_odg_short: 'Call sheet',
     nav_settings: 'Settings & backup',
+    nav_dood: 'Day Out of Days',
     
     // Landing Page
     landing_subtitle: 'Professional tools for film production management.',

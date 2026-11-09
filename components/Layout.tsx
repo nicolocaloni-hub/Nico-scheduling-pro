@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { FolderOpen, FileText, Clapperboard, Users, MapPin, Package, Rows3, CalendarDays, ClipboardList, Settings } from 'lucide-react';
+import { FolderOpen, FileText, Clapperboard, Users, MapPin, Package, Rows3, CalendarDays, ClipboardList, Settings, Grid3x3 } from 'lucide-react';
 import { useTranslation } from '../services/i18n';
 import { SettingsModal } from './SettingsModal';
 
@@ -19,6 +19,7 @@ const NAV: { path: string; label: NavKey; short?: NavKey; icon: React.ElementTyp
   { path: '/locations', label: 'nav_locations', icon: MapPin },
   { path: '/props', label: 'nav_props', icon: Package },
   { path: '/stripboard', label: 'nav_stripboard', short: 'nav_stripboard_short', icon: Rows3, mobile: true },
+  { path: '/dood', label: 'nav_dood', icon: Grid3x3 },
   { path: '/calendar', label: 'nav_calendar', icon: CalendarDays, mobile: true },
   { path: '/odg', label: 'nav_odg', short: 'nav_odg_short', icon: ClipboardList, mobile: true },
 ];
