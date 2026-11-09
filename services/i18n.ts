@@ -7,8 +7,16 @@ const translations = {
     // Layout
     nav_projects: 'Progetti',
     nav_script: 'Sceneggiatura',
-    nav_stripboard: 'Piano Lav.',
+    nav_stripboard: 'Piano di lavorazione',
+    nav_stripboard_short: 'Piano',
     nav_calendar: 'Calendario',
+    nav_scenes: 'Scene',
+    nav_cast: 'Cast',
+    nav_locations: 'Location',
+    nav_props: 'Oggetti di scena',
+    nav_odg: 'Ordine del giorno',
+    nav_odg_short: 'ODG',
+    nav_settings: 'Impostazioni',
     
     // Landing Page
     landing_subtitle: 'Strumenti professionali per la gestione della produzione cinematografica.',
@@ -83,7 +91,15 @@ const translations = {
     nav_projects: 'Projects',
     nav_script: 'Script',
     nav_stripboard: 'Stripboard',
+    nav_stripboard_short: 'Board',
     nav_calendar: 'Calendar',
+    nav_scenes: 'Scenes',
+    nav_cast: 'Cast',
+    nav_locations: 'Locations',
+    nav_props: 'Props',
+    nav_odg: 'Call sheet',
+    nav_odg_short: 'Call sheet',
+    nav_settings: 'Settings & backup',
     
     // Landing Page
     landing_subtitle: 'Professional tools for film production management.',

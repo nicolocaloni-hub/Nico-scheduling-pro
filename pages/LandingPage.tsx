@@ -13,7 +13,7 @@ export const LandingPage: React.FC = () => {
   useEffect(() => {
     const applyTheme = () => {
       const storedTheme = localStorage.getItem('smartset_theme');
-      const isDark = storedTheme === 'dark' || (!storedTheme && true); // Default to dark
+      const isDark = storedTheme === 'dark'; // Default: light (Carta)
       
       if (isDark) {
         document.documentElement.classList.add('dark');

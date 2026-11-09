@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { Calendar, CalendarCheck, CalendarDays, ChevronDown, ChevronUp, FileText, Printer, Settings } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { ChevronDown, Printer, Rows3, Columns3, CalendarPlus, ListChecks } from 'lucide-react';
 import { Stripboard, Scene, Strip, ElementCategory, ProductionElement, PrintSetup } from '../types';
 import { db } from '../services/store';
 import { SceneEditorModal } from './SceneEditorModal';
@@ -10,22 +10,17 @@ import { useTranslation } from '../services/i18n';
 import { useLongPress } from '../hooks/useLongPress';
 import { AddDayModal } from './AddDayModal';
 import { BreakdownModal } from './BreakdownModal';
-import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
+import { DragDropContext, DropResult } from '@hello-pangea/dnd';
+import { stripTone, TONE_PDF, formatEighths } from '../lib/strips';
+import { ListView, DaysView, StripLegend, StripView, totalEighths } from './StripboardViews';
 
+// PDF strip colours, same convention as the on-screen stripboard.
 const getMovieMagicColor = (intExt: string, dayNight: string) => {
-  const ie = (intExt || '').toUpperCase();
-  const dn = (dayNight || '').toUpperCase();
-  // IntExt.EXT is stored as 'EST'; legacy parser data may still say 'EXT'.
-  const isExt = ie.includes('EST') || ie.includes('EXT');
-
-  if (ie.includes('INT') && dn.includes('GIORNO')) return { bg: 'bg-white', text: 'text-gray-900', pdf: [255, 255, 255] };
-  if (isExt && dn.includes('GIORNO')) return { bg: 'bg-yellow-50 dark:bg-yellow-900/20', text: 'text-yellow-900 dark:text-yellow-100', pdf: [255, 255, 200] };
-  if (ie.includes('INT') && dn.includes('NOTTE')) return { bg: 'bg-green-50 dark:bg-green-900/20', text: 'text-green-900 dark:text-green-100', pdf: [200, 255, 200] };
-  if (isExt && dn.includes('NOTTE')) return { bg: 'bg-blue-50 dark:bg-blue-900/20', text: 'text-blue-900 dark:text-blue-100', pdf: [200, 230, 255] };
-  if (dn.includes('MATTINA')) return { bg: 'bg-pink-50 dark:bg-pink-900/20', text: 'text-pink-900 dark:text-pink-100', pdf: [255, 220, 230] };
-  if (dn.includes('SERA')) return { bg: 'bg-orange-50 dark:bg-orange-900/20', text: 'text-orange-900 dark:text-orange-100', pdf: [255, 230, 200] };
-  return null;
+  const tone = stripTone(intExt, dayNight);
+  return tone === 'other' ? null : { pdf: TONE_PDF[tone] };
 };
+
+const VIEW_KEY = 'nsp_stripboard_view';
 
 interface PlanAccordionItemProps {
   board: Stripboard;
@@ -57,13 +52,15 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
   const [editingScene, setEditingScene] = useState<Scene | null>(null);
   const [showPrintSetup, setShowPrintSetup] = useState(false);
   const [showBreakdownModal, setShowBreakdownModal] = useState(false);
-  const [printSetup, setPrintSetup] = useState<PrintSetup | null>(null);
   const [showAddDayModal, setShowAddDayModal] = useState(false);
+  const [view, setView] = useState<StripView>(() => {
+    try { return localStorage.getItem(VIEW_KEY) === 'days' ? 'days' : 'list'; } catch { return 'list'; }
+  });
+  const changeView = (v: StripView) => {
+    setView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* per-viewer convenience only */ }
+  };
   const { t } = useTranslation();
-
-  useEffect(() => {
-    db.getPrintSetup(board.projectId).then(setPrintSetup);
-  }, [board.projectId, showPrintSetup]);
 
   const handleDelete = () => {
     console.log(`longPress/delete triggered for plan ${board.id}`);
@@ -239,11 +236,6 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
   };
 
   const displayName = board.name === 'Main Board' && projectName ? projectName : board.name;
-
-  const totalPages = board.strips.reduce((acc, strip) => {
-    const scene = scenes[strip.sceneId];
-    return acc + (scene?.pages || 0);
-  }, 0);
 
   const moveStrip = async (stripId: string, direction: 'up' | 'down') => {
     const strip = board.strips.find(s => s.id === stripId);
@@ -465,195 +457,83 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
     }
   };
 
-  const renderStrip = (strip: Strip, index: number) => {
+  // Up/down availability for the keyboard/touch alternative to drag and drop.
+  const canMove = (strip: Strip) => {
     const scene = scenes[strip.sceneId];
-    if (!scene) return null;
-
+    if (!scene) return { up: false, down: false };
     const currentDay = scene.shootDay;
     const currentList = currentDay ? groupedStrips[currentDay] || [] : unscheduledStrips;
-    const indexInList = currentList.findIndex(s => s.id === strip.id);
-    
-    // Determine if can move UP
-    let canMoveUp = false;
-    if (indexInList > 0) {
-        canMoveUp = true;
-    } else {
-        // At top of current list
-        if (!currentDay) {
-            // Top of Unscheduled -> Cannot move up further
-            canMoveUp = false;
-        } else {
-            // Top of a Day -> Can move to previous day (or Unscheduled)
-            // Always true if we are in a day, because Unscheduled is always "above" Day 1
-            canMoveUp = true;
-        }
-    }
-
-    // Determine if can move DOWN
-    let canMoveDown = false;
-    if (indexInList < currentList.length - 1) {
-        canMoveDown = true;
-    } else {
-        // At bottom of current list
-        if (!currentDay) {
-            // Bottom of Unscheduled -> Can move to Day 1 if it exists
-            if (allDays.length > 0) canMoveDown = true;
-        } else {
-            // Bottom of a Day -> Can move to next day if it exists
-            const dayIndex = allDays.indexOf(currentDay);
-            if (dayIndex < allDays.length - 1) canMoveDown = true;
-        }
-    }
-
-    // Get Cast Names
-    const castNames = scene.elementIds
-        .map(id => elements.find(e => e.id === id))
-        .filter(e => e && e.category === ElementCategory.Cast)
-        .map(e => e!.name)
-        .join(', ');
-
-    const mmColor = printSetup?.useMovieMagicColors ? getMovieMagicColor(scene.intExt, scene.dayNight) : null;
-
-    return (
-        <Draggable draggableId={strip.id} index={index} key={strip.id}>
-            {(provided, snapshot) => (
-                <div 
-                    ref={provided.innerRef}
-                    {...provided.draggableProps}
-                    {...provided.dragHandleProps}
-                    onClick={() => setEditingScene(scene)}
-                    className={`p-3 rounded border flex justify-between items-center hover:border-primary-500 dark:hover:border-primary-500 cursor-pointer shadow-sm overflow-hidden mb-2 transition-colors ${snapshot.isDragging ? 'shadow-2xl ring-2 ring-primary-500 z-50' : ''} ${mmColor ? `${mmColor.bg} border-gray-300 dark:border-gray-600` : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'}`}
-                    style={provided.draggableProps.style}
-                >
-                    <div className="flex items-center gap-1 w-full">
-                        <div className="flex flex-col gap-0 shrink-0">
-                        <button 
-                            onClick={(e) => { e.stopPropagation(); moveStrip(strip.id, 'up'); }}
-                            className="text-gray-400 hover:text-primary-600 dark:text-gray-500 dark:hover:text-primary-400 hover:scale-110 transition-all disabled:opacity-30 p-0.5 leading-none"
-                            disabled={!canMoveUp}
-                            aria-label="Sposta su"
-                        >
-                            <ChevronUp size={20} strokeWidth={2.5} />
-                        </button>
-                        <button 
-                            onClick={(e) => { e.stopPropagation(); moveStrip(strip.id, 'down'); }}
-                            className="text-gray-400 hover:text-primary-600 dark:text-gray-500 dark:hover:text-primary-400 hover:scale-110 transition-all disabled:opacity-30 p-0.5 leading-none"
-                            disabled={!canMoveDown}
-                            aria-label="Sposta giù"
-                        >
-                            <ChevronDown size={20} strokeWidth={2.5} />
-                        </button>
-                        </div>
-                        <span className={`font-bold w-6 text-center shrink-0 ${mmColor ? mmColor.text : 'text-gray-900 dark:text-white'}`}>{scene.sceneNumber}</span>
-                        <div className="flex-1 min-w-0 ml-1">
-                        <div className={`text-xs font-bold truncate ${mmColor ? mmColor.text : 'text-gray-700 dark:text-gray-300'}`}>
-                            {scene.intExt} {scene.setName} - {scene.dayNight}
-                        </div>
-                        <div className={`text-[10px] truncate ${mmColor ? mmColor.text : 'text-gray-500'}`}>
-                            {scene.synopsis}
-                        </div>
-                        {castNames && (
-                            <div className={`text-[10px] truncate mt-0.5 font-medium ${mmColor ? mmColor.text : 'text-primary-600 dark:text-primary-400'}`}>
-                                {castNames}
-                            </div>
-                        )}
-                        </div>
-                    </div>
-                </div>
-            )}
-        </Draggable>
-    );
+    const i = currentList.findIndex(s => s.id === strip.id);
+    // Unscheduled sits "above" day 1: a day's first strip can always go up.
+    const up = i > 0 || !!currentDay;
+    const down = i < currentList.length - 1
+      || (!currentDay && allDays.length > 0)
+      || (!!currentDay && allDays.indexOf(currentDay) < allDays.length - 1);
+    return { up, down };
   };
 
+  const castOf = (scene: Scene) => scene.elementIds
+    .map(id => elements.find(e => e.id === id))
+    .filter(e => e && e.category === ElementCategory.Cast)
+    .map(e => e!.name)
+    .join(', ');
+
+  const scheduledEighths = allDays.reduce((sum, d) => sum + totalEighths(groupedStrips[d] || [], scenes), 0);
+  const viewProps = {
+    days: allDays, grouped: groupedStrips, unscheduled: unscheduledStrips, scenes,
+    castOf, onEdit: setEditingScene, onMove: moveStrip, canMove,
+  };
+  const toggleBtn = (v: StripView) =>
+    `flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-semibold transition-colors ${
+      view === v ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+    }`;
+  const secondaryBtn = 'flex items-center gap-2 h-10 px-3.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-semibold text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800';
+
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 shadow-lg mb-4">
-      {/* ... Header ... */}
-      <div 
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden mb-4">
+      <div
         {...handlers}
-        className={`w-full px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors select-none ${isOpen ? 'bg-gray-50 dark:bg-gray-700/30 border-b border-gray-200 dark:border-gray-700' : ''}`}
+        className={`w-full px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors select-none ${isOpen ? 'border-b border-gray-200 dark:border-gray-800' : ''}`}
+        title="Tieni premuto per eliminare il piano"
       >
-        <div className="flex items-center gap-4">
-          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${isOpen ? 'bg-primary-600 text-white shadow-md shadow-primary-500/30' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'}`}>
-            {isOpen ? <CalendarCheck size={24} strokeWidth={1.5} /> : <CalendarDays size={24} strokeWidth={1.5} />}
-          </div>
-          <div>
-            <h3 className="font-bold text-gray-900 dark:text-white text-lg">{displayName}</h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2 mt-1">
-              <span><Calendar size="1em" className="inline-block align-[-0.125em] mr-1" aria-hidden="true" />{allDays.length} {t('days')}</span>
-              <span className="w-1 h-1 rounded-full bg-gray-300 dark:bg-gray-600"></span>
-              <span><FileText size="1em" className="inline-block align-[-0.125em] mr-1" aria-hidden="true" />{totalPages.toFixed(1)} {t('pages')}</span>
-            </p>
-          </div>
+        <div className="min-w-0">
+          <h3 className="font-extrabold text-gray-900 dark:text-white text-lg truncate">{displayName}</h3>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-mono">
+            {allDays.length} {t('days')} · {formatEighths(scheduledEighths)} pag. pianificate · {unscheduledStrips.length} da pianificare
+          </p>
         </div>
-        <div className="text-gray-400 dark:text-gray-500">
-          <ChevronDown size="1em" className={`inline-block align-[-0.125em] transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-        </div>
+        <ChevronDown size={20} className={`text-gray-500 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
       </div>
 
       {isOpen && (
-        <div className="p-4 bg-gray-50 dark:bg-gray-900/50">
-           <div className="flex gap-3 mb-6 items-center justify-center">
-             <button 
-               onClick={() => setShowAddDayModal(true)} 
-               className="text-primary-600 hover:text-primary-700 text-[10px] font-bold uppercase tracking-wider px-3 py-2 border border-primary-200 rounded-xl hover:bg-primary-50 transition-all"
-             >
-                + Aggiungi Giorni
-             </button>
-             
-             <button 
-               onClick={() => setShowBreakdownModal(true)}
-               className="bg-green-600 hover:bg-green-700 text-white text-[10px] font-bold uppercase tracking-wider px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition-all"
-             >
-               Genera Spoglio
-             </button>
+        <div className="p-4 md:p-5 bg-paper dark:bg-gray-950 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex p-1 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800" role="group" aria-label="Vista">
+              <button type="button" className={toggleBtn('list')} aria-pressed={view === 'list'} onClick={() => changeView('list')}>
+                <Rows3 size={16} aria-hidden="true" /> Elenco
+              </button>
+              <button type="button" className={toggleBtn('days')} aria-pressed={view === 'days'} onClick={() => changeView('days')}>
+                <Columns3 size={16} aria-hidden="true" /> Giornate
+              </button>
+            </div>
+            <div className="flex-1" />
+            <button type="button" onClick={() => setShowBreakdownModal(true)} className={secondaryBtn}>
+              <ListChecks size={16} aria-hidden="true" /> Spoglio
+            </button>
+            <button type="button" onClick={() => setShowPrintSetup(true)} className={secondaryBtn} title={t('download_pdf')}>
+              <Printer size={16} aria-hidden="true" /> Stampa PDL
+            </button>
+            <button type="button" onClick={() => setShowAddDayModal(true)}
+              className="flex items-center gap-2 h-10 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">
+              <CalendarPlus size={16} aria-hidden="true" /> Giornate
+            </button>
+          </div>
 
-             <div className="flex items-center gap-2">
-               <button 
-                 onClick={() => setShowPrintSetup(true)} 
-                 className="bg-blue-600 hover:bg-blue-700 text-white w-10 h-10 rounded-xl flex items-center justify-center shadow-sm transition-all" 
-                 title={t('download_pdf')}
-               >
-                 <Printer size={20} strokeWidth={2} />
-               </button>
-             </div>
-           </div>
+          <StripLegend />
 
-           <DragDropContext onDragEnd={handleDragEnd}>
-             <div className="space-y-6">
-               {/* Unscheduled */}
-               {unscheduledStrips && unscheduledStrips.length > 0 && (
-                  <Droppable droppableId="unscheduled">
-                      {(provided) => (
-                          <div ref={provided.innerRef} {...provided.droppableProps}>
-                              <div className="bg-gray-200 dark:bg-gray-700 p-2 rounded text-center text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-widest mb-2">
-                                  {projectName || 'NON PROGRAMMATO'}
-                              </div>
-                              {unscheduledStrips.map((strip, index) => renderStrip(strip, index))}
-                              {provided.placeholder}
-                          </div>
-                      )}
-                  </Droppable>
-               )}
-
-               {/* Scheduled Days */}
-               {allDays.map(day => (
-                   <Droppable droppableId={`day-${day}`} key={day}>
-                       {(provided) => (
-                           <div ref={provided.innerRef} {...provided.droppableProps}>
-                               <div className="bg-primary-100 dark:bg-primary-900/30 p-2 rounded text-center text-xs font-bold text-primary-700 dark:text-primary-400 uppercase tracking-widest mb-2 border border-primary-200 dark:border-primary-800">
-                                  {new Date(day).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                               </div>
-                               {groupedStrips[day]?.map((strip, index) => renderStrip(strip, index))}
-                               {(!groupedStrips[day] || groupedStrips[day].length === 0) && (
-                                   <div className="text-center text-xs text-gray-400 italic py-2">Nessuna scena assegnata</div>
-                               )}
-                               {provided.placeholder}
-                           </div>
-                       )}
-                   </Droppable>
-               ))}
-             </div>
-           </DragDropContext>
+          <DragDropContext onDragEnd={handleDragEnd}>
+            {view === 'list' ? <ListView {...viewProps} /> : <DaysView {...viewProps} />}
+          </DragDropContext>
         </div>
       )}
 
