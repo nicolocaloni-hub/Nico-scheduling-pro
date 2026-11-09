@@ -5,8 +5,20 @@ import { groupScriptLines, parseScreenplayLines, type ScriptLine } from './scree
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 /** The source PDF never leaves the browser. PDF.js and its worker ship with the app. */
+export const isDocx = (file: File) => file.name.toLowerCase().endsWith('.docx');
+
 export async function analyzeScriptLocally(file: File, onProgress: (message: string) => void = () => {}) {
-  if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') throw new Error('Seleziona un file PDF.');
+  if (isDocx(file)) {
+    if (file.size > 50 * 1024 * 1024) throw new Error('Il DOCX supera 50 MB.');
+    onProgress('Lettura locale del documento Word...');
+    const { docxToScriptLines } = await import('./docxScript');
+    const lines = await docxToScriptLines(file);
+    onProgress('Riconoscimento di scene, personaggi ed elementi...');
+    const result = parseScreenplayLines(lines);
+    result.data.warnings.push('Da Word la lunghezza in ottavi è stimata sulle righe: verificala nelle scene.');
+    return result;
+  }
+  if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') throw new Error('Seleziona un file PDF o DOCX.');
   if (file.size > 50 * 1024 * 1024) throw new Error('Il PDF supera 50 MB. Esporta una versione testuale più leggera.');
   const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
   try {
