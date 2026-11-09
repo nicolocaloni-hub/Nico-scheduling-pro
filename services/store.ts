@@ -1,5 +1,5 @@
 
-import { Project, Scene, ProductionElement, Stripboard, ProductionType, Strip, ScriptVersion, CalendarEvent, ODGData, PrintSetup } from "../types";
+import type { Project, Scene, ProductionElement, Stripboard, ProductionType, Strip, ScriptVersion, CalendarEvent, ODGData, PrintSetup } from "../types";
 
 const LOCAL_STORAGE_KEY = 'nico_schedule_pro_db_v2';
 
@@ -44,11 +44,53 @@ const saveState = (state: DBState) => {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
   } catch (e) {
     console.error("Failed to save state (Quota Exceeded?)", e);
-    // Optional: Alert user or handle gracefully
+    // Never fail silently: the user would believe the change was saved.
+    if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+      window.alert('Salvataggio non riuscito: memoria del browser piena. Esporta un backup da Impostazioni e libera spazio.');
+    }
   }
 };
 
+const BACKUP_FORMAT = 'nico-scheduling-pro-backup';
+
+/** Parses and validates a backup file. Throws a readable Italian error if invalid. */
+export const parseBackup = (text: string): DBState => {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('Il file non è un backup valido (JSON non leggibile).');
+  }
+  const data = parsed?.format === BACKUP_FORMAT ? parsed.data : parsed;
+  if (!data || !Array.isArray(data.projects)) {
+    throw new Error('Il file non è un backup di Nico Scheduling Pro.');
+  }
+  for (const key of ['scenes', 'elements', 'stripboards', 'scripts', 'calendarEvents', 'odgs', 'analysisResults'] as const) {
+    if (data[key] !== undefined && (typeof data[key] !== 'object' || data[key] === null || Array.isArray(data[key]))) {
+      throw new Error(`Backup danneggiato: sezione "${key}" non valida.`);
+    }
+  }
+  return { ...defaultState, ...data };
+};
+
 export const db = {
+  exportBackup: (): string => JSON.stringify({
+    format: BACKUP_FORMAT,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: loadState(),
+  }),
+
+  /** Replaces ALL local data with the backup. Throws if invalid or storage is full. */
+  importBackup: (text: string): void => {
+    const state = parseBackup(text);
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      throw new Error('Memoria del browser insufficiente per ripristinare il backup. I dati attuali non sono stati modificati.');
+    }
+  },
+
   getProjects: async (): Promise<Project[]> => {
     const state = loadState();
     return state.projects;
@@ -153,7 +195,7 @@ export const db = {
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
     } catch {
-      throw new Error('Memoria locale insufficiente: importazione non salvata. I dati precedenti sono rimasti intatti. Esporta un backup e libera spazio.');
+      throw new Error('Memoria locale insufficiente: importazione non salvata. I dati precedenti sono rimasti intatti. Esporta un backup da Impostazioni e libera spazio.');
     }
   },
 

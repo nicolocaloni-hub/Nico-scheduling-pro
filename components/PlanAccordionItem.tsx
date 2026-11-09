@@ -15,11 +15,13 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 const getMovieMagicColor = (intExt: string, dayNight: string) => {
   const ie = (intExt || '').toUpperCase();
   const dn = (dayNight || '').toUpperCase();
-  
+  // IntExt.EXT is stored as 'EST'; legacy parser data may still say 'EXT'.
+  const isExt = ie.includes('EST') || ie.includes('EXT');
+
   if (ie.includes('INT') && dn.includes('GIORNO')) return { bg: 'bg-white', text: 'text-gray-900', pdf: [255, 255, 255] };
-  if (ie.includes('EXT') && dn.includes('GIORNO')) return { bg: 'bg-yellow-50 dark:bg-yellow-900/20', text: 'text-yellow-900 dark:text-yellow-100', pdf: [255, 255, 200] };
+  if (isExt && dn.includes('GIORNO')) return { bg: 'bg-yellow-50 dark:bg-yellow-900/20', text: 'text-yellow-900 dark:text-yellow-100', pdf: [255, 255, 200] };
   if (ie.includes('INT') && dn.includes('NOTTE')) return { bg: 'bg-green-50 dark:bg-green-900/20', text: 'text-green-900 dark:text-green-100', pdf: [200, 255, 200] };
-  if (ie.includes('EXT') && dn.includes('NOTTE')) return { bg: 'bg-blue-50 dark:bg-blue-900/20', text: 'text-blue-900 dark:text-blue-100', pdf: [200, 230, 255] };
+  if (isExt && dn.includes('NOTTE')) return { bg: 'bg-blue-50 dark:bg-blue-900/20', text: 'text-blue-900 dark:text-blue-100', pdf: [200, 230, 255] };
   if (dn.includes('MATTINA')) return { bg: 'bg-pink-50 dark:bg-pink-900/20', text: 'text-pink-900 dark:text-pink-100', pdf: [255, 220, 230] };
   if (dn.includes('SERA')) return { bg: 'bg-orange-50 dark:bg-orange-900/20', text: 'text-orange-900 dark:text-orange-100', pdf: [255, 230, 200] };
   return null;
@@ -352,7 +354,7 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
     
     // 1. Generate new days list
     const newDays: string[] = [];
-    for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+    for (let d = new Date(startDate); d <= endDate; d.setUTCDate(d.getUTCDate() + 1)) {
         const dateStr = d.toISOString().split('T')[0];
         newDays.push(dateStr);
     }

@@ -12,6 +12,7 @@ import { ODGPrintTemplate } from '../components/ODGPrintTemplate';
 import { parseDocumentLocally } from '../services/documentParser';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import { localISODate } from '../lib/date';
 
 const CREW_DEPARTMENTS: Record<string, string[]> = {
   'REGIA': ['Regista', 'Aiuto Regista', 'Assistente alla Regia', "Segretaria d'edizione"],
@@ -29,7 +30,7 @@ export const ODGPage: React.FC = () => {
   const navigate = useNavigate();
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState<string>(localISODate());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);

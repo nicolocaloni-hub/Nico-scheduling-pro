@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Button } from './Button';
 import { useTranslation } from '../services/i18n';
+import { db } from '../services/store';
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -10,6 +11,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   const [darkMode, setDarkMode] = useState(true);
   const [language, setLanguage] = useState<'it' | 'en'>('it');
   const { t } = useTranslation();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const exportBackup = () => {
+    const blob = new Blob([db.exportBackup()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nico-scheduling-pro-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupMsg({ ok: true, text: 'Backup scaricato.' });
+  };
+
+  const importBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!window.confirm('Il ripristino sostituisce TUTTI i progetti attuali con quelli del backup. Continuare?')) return;
+    try {
+      db.importBackup(await file.text());
+      window.location.reload();
+    } catch (err) {
+      setBackupMsg({ ok: false, text: err instanceof Error ? err.message : 'Ripristino non riuscito.' });
+    }
+  };
 
   useEffect(() => {
     // Check local storage or system preference, default to dark
@@ -80,6 +107,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
             >
               <div className={`w-4 h-4 rounded-full bg-white transition-transform ${language === 'en' ? 'translate-x-6' : ''}`}></div>
             </button>
+          </div>
+
+          {/* Backup */}
+          <div className="pt-4 border-t border-gray-200 dark:border-gray-700 space-y-2">
+            <span className="block text-gray-600 dark:text-gray-300">Backup dati</span>
+            <div className="flex gap-2">
+              <button type="button" onClick={exportBackup}
+                className="flex-1 py-2 rounded-lg text-sm font-semibold bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-700">
+                Esporta
+              </button>
+              <button type="button" onClick={() => fileInput.current?.click()}
+                className="flex-1 py-2 rounded-lg text-sm font-semibold bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-700">
+                Ripristina
+              </button>
+              <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" onChange={importBackup} />
+            </div>
+            {backupMsg && (
+              <p role="status" className={`text-xs ${backupMsg.ok ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{backupMsg.text}</p>
+            )}
           </div>
         </div>
 

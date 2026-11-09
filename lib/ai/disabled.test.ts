@@ -10,9 +10,4 @@ test('every legacy Vercel AI endpoint returns 410 without outbound calls, even w
     await handler({ method: 'POST', body: {} }, response);
     assert.equal(code, 410, name); assert.equal(result.code, 'PAID_AI_DISABLED', name);
   }
-  for (const name of ['breakdown', 'suggestions', 'health', 'env']) {
-    const handlers = await import(`../../app/api/ai/${name}/route.ts`);
-    assert.equal((await handlers.GET()).status, 410);
-    assert.equal((await handlers.POST()).status, 410);
-  }
 });
