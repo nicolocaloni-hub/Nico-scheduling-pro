@@ -1,14 +1,13 @@
 import * as pdfjsLib from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   extractCrewFromPositionedPages,
   ParsedCrewMember,
   PositionedText,
 } from './crewTableParser';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.mjs',
-  import.meta.url
-).toString();
+// Same worker file as localScriptAnalysis, so the build ships a single copy.
+pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const isPdf = (file: File) => (
   file.type === 'application/pdf'
