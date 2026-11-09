@@ -9,7 +9,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FreeQuota"] }],
   "vars": {
     "FREE_PLAN_CONFIRMED": "false",
-    "ALLOWED_ORIGINS": "https://schedulingpro.smart-set.it",
+    "ALLOWED_ORIGINS": "https://schedulingpro.smart-set.it,https://nico-scheduling-pro.vercel.app",
     "TURNSTILE_SITE_KEY": ""
   },
   "observability": { "enabled": false }

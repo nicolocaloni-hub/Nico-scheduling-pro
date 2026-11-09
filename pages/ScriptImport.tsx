@@ -13,7 +13,7 @@ import { useAnalysis } from '../contexts/AnalysisContext';
 import { FreeAiPanel } from '../components/FreeAiPanel';
 import { getFreeAiStatus, loadFreeAiUrl, NOT_CONFIGURED } from '../services/freeAiClient';
 import type { FreeAiStatus } from '../services/freeAiContract';
-import { FileText, Plus, SquarePen } from 'lucide-react';
+import { FileText, Plus, SquarePen, Upload, ChevronRight } from 'lucide-react';
 
 export const ScriptImport: React.FC = () => {
   const navigate = useNavigate();
@@ -170,11 +170,19 @@ export const ScriptImport: React.FC = () => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Prevent default behavior just in case
     e.preventDefault();
-    
-    // Use a local variable to capture the file immediately
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (file) selectFile(file);
+  };
 
+  const [dragOver, setDragOver] = useState(false);
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && !busy) selectFile(file);
+  };
+
+  const selectFile = (file: File) => {
     // Update the selected file synchronously: after an error, a fast click must
     // never start a second analysis of the previous PDF.
       try {
@@ -214,129 +222,110 @@ export const ScriptImport: React.FC = () => {
     }
   };
 
+  const analyzeLabel = importState === 'error' ? 'Riprova analisi' : 'Analizza sceneggiatura';
+  const showAnalyze = selectedFile instanceof File && importState !== 'done';
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8 py-8 px-4">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="flex items-center gap-4">
-          <div>
-            <h1 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-white leading-tight">{t('import_title')}</h1>
-            <p className="text-gray-500 dark:text-gray-400 font-medium">{t('import_subtitle')}</p>
-          </div>
-        </div>
-        
-        <div className="flex gap-3 w-full md:w-auto justify-end">
-          {(importState === 'selected' || (importState === 'error' && selectedFile instanceof File) || importState === 'uploading' || importState === 'analyzing') && (
-            <Button 
-              onClick={handleStartAnalysis}
-              type="button"
-              disabled={!canAnalyze}
-              className="w-full md:w-auto"
-            >
-              {importState === 'selected' || importState === 'error' ? t('start_analysis') : 'Attendere...'}
-            </Button>
-          )}
-          {importState === 'done' && (
-            <div className="flex flex-col items-end gap-1 w-full md:w-auto">
-              <button 
-                onClick={handleReset}
-                className="text-[10px] text-gray-500 hover:text-red-500 uppercase font-bold tracking-wider"
-              >
-                {t('reset')}
-              </button>
-              {projectId && (
-                <Button onClick={() => navigate('/stripboard')} className="w-full md:w-auto">
-                  <span className="text-xs">{t('go_to_pdl')}</span>
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+    <div className="max-w-3xl flex flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Sceneggiatura</span>
+        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">Importa sceneggiatura</h1>
+        <p className="text-sm text-gray-600 dark:text-gray-400">PDF o Word: scene, personaggi, ottavi ed elementi riconosciuti in automatico.</p>
+      </header>
 
-      <div className="max-w-2xl mx-auto space-y-6">
-          <FreeAiPanel mode={mode} setMode={changeMode} status={aiStatus} busy={busy}
-            consent={consent} setConsent={setConsent} onToken={setTurnstileToken} tokenVersion={tokenVersion}
-            refresh={() => { setTokenVersion(value => value + 1); void refreshAi(); }} />
-          {/* Picker Compatto */}
-          <div className="bg-white dark:bg-gray-800/50 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 flex items-center justify-between shadow-xl">
-            <div className="flex items-center gap-3 overflow-hidden mr-4">
-              <FileText size="1em" className="inline-block align-[-0.125em] text-red-500 text-2xl flex-shrink-0" aria-hidden="true" />
-              <span className="text-base font-bold text-gray-900 dark:text-white truncate">
-                {selectedFile ? selectedFile.name : t('no_file_selected')}
-              </span>
-            </div>
-            
-            <label className="bg-blue-600 px-8 py-3 rounded-xl text-sm font-black cursor-pointer hover:bg-blue-500 transition-all flex-shrink-0 shadow-lg shadow-blue-900/20 text-white uppercase">
-              {t('browse')}
-              <input 
-                ref={fileInputRef}
-                type="file" 
-                className="sr-only"
-                accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                aria-label="Seleziona sceneggiatura PDF o DOCX"
-                onClick={event => { event.currentTarget.value = ''; }}
-                onChange={handleFileChange} 
-                disabled={importState === 'analyzing' || importState === 'uploading'} 
-              />
-            </label>
-          </div>
+      {/* 1. File */}
+      <label
+        onDragOver={e => { e.preventDefault(); if (!busy) setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={handleDrop}
+        className={`relative flex flex-col sm:flex-row items-center gap-4 rounded-xl border-2 border-dashed p-6 text-center sm:text-left transition-colors ${
+          busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+        } ${dragOver ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40' : selectedFile ? 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900' : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 hover:border-blue-600'}`}
+      >
+        <span className="flex items-center justify-center w-14 h-14 rounded-xl bg-gray-100 dark:bg-gray-800 shrink-0" aria-hidden="true">
+          {selectedFile ? <FileText size={26} className="text-blue-600 dark:text-blue-400" /> : <Upload size={26} className="text-gray-600 dark:text-gray-300" />}
+        </span>
+        <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <span className="font-bold text-base text-gray-900 dark:text-white truncate">
+            {selectedFile ? selectedFile.name : 'Scegli il file della sceneggiatura'}
+          </span>
+          <span className="text-sm text-gray-600 dark:text-gray-400">
+            {selectedFile ? 'Tocca per cambiare file' : 'Trascinalo qui o tocca per sfogliare · PDF con testo selezionabile o Word (.docx), fino a 50 MB'}
+          </span>
+        </span>
+        <span className="h-11 px-5 inline-flex items-center rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-semibold text-gray-900 dark:text-white shrink-0">
+          {selectedFile ? 'Cambia' : 'Sfoglia'}
+        </span>
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="sr-only"
+          accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          aria-label="Seleziona sceneggiatura PDF o DOCX"
+          onClick={event => { event.currentTarget.value = ''; }}
+          onChange={handleFileChange}
+          disabled={busy}
+        />
+      </label>
 
-          {/* AI Status Bar */}
-          <AiStatusBar 
-            status={importState} 
-            fileName={selectedFile?.name || null} 
-            model={modelUsed} 
-            startTime={analysisStartTime}
-            aiMode={mode === 'ai'}
-          />
+      {/* 2. Modalità */}
+      <FreeAiPanel mode={mode} setMode={changeMode} status={aiStatus} busy={busy}
+        consent={consent} setConsent={setConsent} onToken={setTurnstileToken} tokenVersion={tokenVersion}
+        refresh={() => { setTokenVersion(value => value + 1); void refreshAi(); }} />
 
-          {error && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
-          {(importState === 'analyzing' || importState === 'uploading') && (
-            <p role="status" aria-live="polite" className="text-sm text-gray-600 dark:text-gray-300">{logs[0]}</p>
-          )}
+      {/* 3. Avvio */}
+      {showAnalyze && (
+        <Button onClick={handleStartAnalysis} type="button" disabled={!canAnalyze} className="w-full h-12 text-base">
+          {busy ? 'Analisi in corso…' : analyzeLabel}
+        </Button>
+      )}
 
-          {/* Results Preview */}
-          {summary && importState === 'done' && (
-            <ResultsPreview summary={summary} previewData={previewData} aiEnriched={modelUsed?.startsWith('Cloudflare')} />
-          )}
+      {(busy || importState === 'done' || importState === 'error') && (
+        <AiStatusBar
+          status={importState}
+          fileName={selectedFile?.name || null}
+          model={modelUsed}
+          startTime={analysisStartTime}
+          aiMode={mode === 'ai'}
+        />
+      )}
 
-          {/* Manual Mode Separator */}
-          <div className="pt-8 pb-4">
-            {/* Create Project Button (Only if analysis is done and no project selected) */}
-            {importState === 'done' && !projectId && (
-                <div className="flex justify-center mb-8">
-                    <Button onClick={() => setShowCreateModal(true)} className="flex items-center gap-2 text-lg px-8 py-4 shadow-xl shadow-primary-500/20">
-                        <Plus size="1em" className="inline-block align-[-0.125em]" aria-hidden="true" />
-                        {t('create_project')}
-                    </Button>
-                </div>
+      {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 dark:bg-red-950/40 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200">{error}</div>}
+      {busy && (
+        <p role="status" aria-live="polite" className="text-sm text-gray-600 dark:text-gray-300">{logs[0]}</p>
+      )}
+
+      {summary && importState === 'done' && (
+        <>
+          <ResultsPreview summary={summary} previewData={previewData} aiEnriched={modelUsed?.startsWith('Cloudflare')} />
+          <div className="flex flex-col sm:flex-row gap-2">
+            {projectId ? (
+              <Button onClick={() => navigate('/stripboard')} className="flex-1 h-12 text-base">{t('go_to_pdl')}</Button>
+            ) : (
+              <Button onClick={() => setShowCreateModal(true)} className="flex-1 h-12 text-base flex items-center justify-center gap-2">
+                <Plus size={18} aria-hidden="true" /> {t('create_project')}
+              </Button>
             )}
-
-            <div className="relative flex items-center justify-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-dashed border-gray-300 dark:border-gray-600"></div>
-              </div>
-              <div className="relative bg-gray-50 dark:bg-gray-950 px-4 text-xs text-gray-500 uppercase tracking-widest font-bold">
-                {t('or_divider')}
-              </div>
-            </div>
+            <Button variant="secondary" onClick={handleReset} className="h-12">Importa un altro file</Button>
           </div>
+        </>
+      )}
 
-          {/* Manual CTA */}
-          <div className="bg-white dark:bg-gray-900/50 border border-gray-200 dark:border-gray-800 rounded-2xl p-8 text-center space-y-4 shadow-sm">
-            <div>
-              <h3 className="text-gray-900 dark:text-white font-bold text-2xl mb-2">{t('manual_creation_title')}</h3>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">{t('manual_creation_desc')}</p>
-            </div>
-            <Button 
-              variant="secondary" 
-              onClick={() => navigate('/stripboard/manual/create')}
-              className="w-full py-4 text-base font-bold"
-            >
-              <SquarePen size="1em" className="inline-block align-[-0.125em] mr-2" aria-hidden="true" /> {t('create_new_pdl')}
-            </Button>
-          </div>
-      </div>
+      {/* Alternativa manuale */}
+      <button
+        type="button"
+        onClick={() => navigate('/stripboard/manual/create')}
+        className="flex items-center gap-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 text-left hover:border-gray-400 dark:hover:border-gray-600 transition-colors"
+      >
+        <span className="flex items-center justify-center w-11 h-11 rounded-lg bg-gray-100 dark:bg-gray-800 shrink-0" aria-hidden="true">
+          <SquarePen size={20} className="text-gray-700 dark:text-gray-300" />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block font-bold text-gray-900 dark:text-white">Non hai il copione?</span>
+          <span className="block text-sm text-gray-600 dark:text-gray-400">Crea il piano di lavorazione inserendo le scene a mano.</span>
+        </span>
+        <ChevronRight size={20} className="text-gray-400 shrink-0" aria-hidden="true" />
+      </button>
 
       {showCreateModal && (
         <CreateProjectModal 
