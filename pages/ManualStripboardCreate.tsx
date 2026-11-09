@@ -187,12 +187,12 @@ export const ManualStripboardCreate: React.FC = () => {
       case 1:
         return (
           <div className="space-y-4 animate-in slide-in-from-right">
-            <label className="block text-sm font-bold text-gray-400">Numero Scena</label>
+            <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Numero Scena</label>
             <input 
               autoFocus
               value={sceneNumber}
               onChange={e => setSceneNumber(e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 rounded-xl p-4 text-2xl font-black text-white focus:border-primary-500 outline-none"
+              className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4 text-2xl font-black text-gray-900 dark:text-white focus:border-primary-500 outline-none"
               placeholder="es. 1, 2A"
             />
             <div className="flex justify-end pt-4">
@@ -203,13 +203,13 @@ export const ManualStripboardCreate: React.FC = () => {
       case 2:
         return (
           <div className="space-y-4 animate-in slide-in-from-right">
-             <label className="block text-sm font-bold text-gray-400">Interno / Esterno</label>
+             <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Interno / Esterno</label>
              <div className="grid grid-cols-2 gap-3">
                {['INT.', 'EXT.', 'I/E.'].map(opt => (
                  <button 
                    key={opt}
                    onClick={() => { setIntExt(opt as IntExt); setStep(3); }}
-                   className={`p-4 rounded-xl border font-bold ${intExt === opt ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
+                   className={`p-4 rounded-xl border font-bold ${intExt === opt ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400'}`}
                  >
                    {opt}
                  </button>
@@ -223,12 +223,12 @@ export const ManualStripboardCreate: React.FC = () => {
       case 3:
         return (
           <div className="space-y-4 animate-in slide-in-from-right">
-            <label className="block text-sm font-bold text-gray-400">Nome Set (Ambiente)</label>
+            <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Nome Set (Ambiente)</label>
             <input 
               autoFocus
               value={setName}
               onChange={e => setSetName(e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 rounded-xl p-4 text-white focus:border-primary-500 outline-none"
+              className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4 text-gray-900 dark:text-white focus:border-primary-500 outline-none"
               placeholder="es. CUCINA, PARCO"
             />
             <div className="flex justify-between pt-4">
@@ -240,12 +240,12 @@ export const ManualStripboardCreate: React.FC = () => {
       case 4:
         return (
           <div className="space-y-4 animate-in slide-in-from-right">
-            <label className="block text-sm font-bold text-gray-400">Location Reale (Dove si gira)</label>
+            <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Location Reale (Dove si gira)</label>
             <input 
               autoFocus
               value={locationName}
               onChange={e => setLocationName(e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 rounded-xl p-4 text-white focus:border-primary-500 outline-none"
+              className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4 text-gray-900 dark:text-white focus:border-primary-500 outline-none"
               placeholder="es. Via Roma 10, Studio 5"
             />
             <div className="flex justify-between pt-4">
@@ -257,13 +257,13 @@ export const ManualStripboardCreate: React.FC = () => {
       case 5:
         return (
           <div className="space-y-4 animate-in slide-in-from-right">
-             <label className="block text-sm font-bold text-gray-400">Giorno / Notte</label>
+             <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Giorno / Notte</label>
              <div className="grid grid-cols-2 gap-3">
                {['DAY', 'NIGHT', 'MORNING', 'EVENING'].map(opt => (
                  <button 
                    key={opt}
                    onClick={() => { setDayNight(opt as DayNight); setStep(6); }}
-                   className={`p-4 rounded-xl border font-bold ${dayNight === opt ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
+                   className={`p-4 rounded-xl border font-bold ${dayNight === opt ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400'}`}
                  >
                    {opt}
                  </button>
@@ -277,12 +277,12 @@ export const ManualStripboardCreate: React.FC = () => {
       case 6:
         return (
           <div className="space-y-4 animate-in slide-in-from-right">
-            <label className="block text-sm font-bold text-gray-400">Pagine (es. 1, 0.5, 2/8)</label>
+            <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Pagine (es. 1, 0.5, 2/8)</label>
             <input 
               autoFocus
               value={pages}
               onChange={e => setPages(e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 rounded-xl p-4 text-white focus:border-primary-500 outline-none"
+              className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4 text-gray-900 dark:text-white focus:border-primary-500 outline-none"
               placeholder="es. 1 4/8"
             />
             <div className="flex justify-between pt-4">
@@ -294,12 +294,12 @@ export const ManualStripboardCreate: React.FC = () => {
       case 7:
         return (
           <div className="space-y-4 animate-in slide-in-from-right">
-            <label className="block text-sm font-bold text-gray-400">Sinossi Breve</label>
+            <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Sinossi Breve</label>
             <textarea 
               autoFocus
               value={synopsis}
               onChange={e => setSynopsis(e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 rounded-xl p-4 text-white focus:border-primary-500 outline-none h-32"
+              className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4 text-gray-900 dark:text-white focus:border-primary-500 outline-none h-32"
               placeholder="Descrivi brevemente cosa succede..."
             />
             <div className="flex justify-between pt-4">
@@ -313,14 +313,14 @@ export const ManualStripboardCreate: React.FC = () => {
           <div className="space-y-6 animate-in slide-in-from-right">
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label className="text-sm font-bold text-gray-400">Cast Presente</label>
+                <label className="text-sm font-bold text-gray-500 dark:text-gray-400">Cast Presente</label>
                 <button onClick={() => setShowCastInput(!showCastInput)} className="text-primary-400 text-xs font-bold">+ Aggiungi</button>
               </div>
               
               {showCastInput && (
                 <div className="flex gap-2 mb-3">
                   <input 
-                    className="flex-1 bg-gray-800 rounded px-3 py-2 text-sm text-white border border-gray-700"
+                    className="flex-1 bg-white dark:bg-gray-800 rounded px-3 py-2 text-sm text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700"
                     placeholder="Nome personaggio"
                     value={newCastName}
                     onChange={e => setNewCastName(e.target.value)}
@@ -334,7 +334,7 @@ export const ManualStripboardCreate: React.FC = () => {
                   <button
                     key={c.id}
                     onClick={() => toggleSelection(c.id, 'cast')}
-                    className={`px-3 py-1 rounded-full text-xs border ${selectedCast.includes(c.id) ? 'bg-purple-600 border-purple-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
+                    className={`px-3 py-1 rounded-full text-xs border ${selectedCast.includes(c.id) ? 'bg-purple-600 border-purple-500 text-white' : 'bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400'}`}
                   >
                     {c.name}
                   </button>
@@ -345,14 +345,14 @@ export const ManualStripboardCreate: React.FC = () => {
 
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label className="text-sm font-bold text-gray-400">Props</label>
+                <label className="text-sm font-bold text-gray-500 dark:text-gray-400">Props</label>
                 <button onClick={() => setShowPropInput(!showPropInput)} className="text-primary-400 text-xs font-bold">+ Aggiungi</button>
               </div>
 
               {showPropInput && (
                 <div className="flex gap-2 mb-3">
                   <input 
-                    className="flex-1 bg-gray-800 rounded px-3 py-2 text-sm text-white border border-gray-700"
+                    className="flex-1 bg-white dark:bg-gray-800 rounded px-3 py-2 text-sm text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700"
                     placeholder="Nome oggetto"
                     value={newPropName}
                     onChange={e => setNewPropName(e.target.value)}
@@ -366,7 +366,7 @@ export const ManualStripboardCreate: React.FC = () => {
                   <button
                     key={p.id}
                     onClick={() => toggleSelection(p.id, 'prop')}
-                    className={`px-3 py-1 rounded-full text-xs border ${selectedProps.includes(p.id) ? 'bg-green-600 border-green-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
+                    className={`px-3 py-1 rounded-full text-xs border ${selectedProps.includes(p.id) ? 'bg-green-600 border-green-500 text-white' : 'bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400'}`}
                   >
                     {p.name}
                   </button>
@@ -375,7 +375,7 @@ export const ManualStripboardCreate: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex justify-between pt-6 border-t border-gray-700">
+            <div className="flex justify-between pt-6 border-t border-gray-200 dark:border-gray-700">
                <Button variant="secondary" onClick={() => setStep(7)}>Indietro</Button>
                <Button onClick={() => { saveScene(); }}>Salva Scena</Button>
              </div>
@@ -389,9 +389,9 @@ export const ManualStripboardCreate: React.FC = () => {
   return (
     <div className="max-w-md mx-auto py-8 px-4 min-h-screen flex flex-col">
       <header className="mb-8">
-        <h1 className="text-2xl font-black text-white mb-1">Nuova Scena</h1>
-        <p className="text-gray-400 text-sm">Step {step} di 8</p>
-        <div className="w-full bg-gray-800 h-1 mt-4 rounded-full overflow-hidden">
+        <h1 className="text-2xl font-black text-gray-900 dark:text-white mb-1">Nuova Scena</h1>
+        <p className="text-gray-500 dark:text-gray-400 text-sm">Step {step} di 8</p>
+        <div className="w-full bg-white dark:bg-gray-800 h-1 mt-4 rounded-full overflow-hidden">
           <div className="bg-primary-500 h-full transition-all duration-300" style={{ width: `${(step/8)*100}%` }}></div>
         </div>
       </header>
@@ -401,13 +401,13 @@ export const ManualStripboardCreate: React.FC = () => {
       </div>
 
       {scenes.length > 0 && step === 1 && (
-        <div className="mt-8 pt-8 border-t border-gray-800">
-          <h3 className="text-white font-bold mb-4">Scene Create ({scenes.length})</h3>
+        <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-800">
+          <h3 className="text-gray-900 dark:text-white font-bold mb-4">Scene Create ({scenes.length})</h3>
           <div className="space-y-3 mb-6 max-h-40 overflow-y-auto">
             {scenes.map((s, i) => (
-              <div key={i} className="bg-gray-900 p-3 rounded border border-gray-800 flex justify-between items-center">
-                <span className="font-bold text-white text-sm">SC. {s.sceneNumber}</span>
-                <span className="text-xs text-gray-400 truncate max-w-[150px]">{s.slugline}</span>
+              <div key={i} className="bg-gray-50 dark:bg-gray-900 p-3 rounded border border-gray-200 dark:border-gray-800 flex justify-between items-center">
+                <span className="font-bold text-gray-900 dark:text-white text-sm">SC. {s.sceneNumber}</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[150px]">{s.slugline}</span>
               </div>
             ))}
           </div>

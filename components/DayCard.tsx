@@ -26,10 +26,10 @@ export const DayCard: React.FC<DayCardProps> = ({ dayNumber, strips, scenes, onM
   }, 0);
 
   return (
-    <div className="bg-gray-800/50 rounded-xl border border-gray-700 overflow-hidden mb-4">
+    <div className="bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden mb-4">
       {/* Day Header */}
-      <div className="bg-gray-900/80 px-4 py-2 flex justify-between items-center border-b border-gray-700">
-        <h3 className="text-sm font-bold text-gray-300 uppercase tracking-wider">
+      <div className="bg-gray-900/80 px-4 py-2 flex justify-between items-center border-b border-gray-200 dark:border-gray-700">
+        <h3 className="text-sm font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
           Giorno {dayNumber}
         </h3>
         <span className="text-xs font-mono text-gray-500">

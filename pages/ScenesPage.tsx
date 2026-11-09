@@ -59,7 +59,7 @@ export const ScenesPage: React.FC = () => {
                       e.stopPropagation();
                       moveScene(idx, 'up');
                     }}
-                    className="w-8 h-8 flex items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-primary-600 rounded-lg text-gray-500 hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-gray-100 dark:disabled:hover:bg-gray-700"
+                    className="w-8 h-8 flex items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-primary-600 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-gray-100 dark:disabled:hover:bg-gray-700"
                     disabled={idx === 0}
                     aria-label="Sposta scena su"
                 >
@@ -70,7 +70,7 @@ export const ScenesPage: React.FC = () => {
                       e.stopPropagation();
                       moveScene(idx, 'down');
                     }}
-                    className="w-8 h-8 flex items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-primary-600 rounded-lg text-gray-500 hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-gray-100 dark:disabled:hover:bg-gray-700"
+                    className="w-8 h-8 flex items-center justify-center bg-gray-100 dark:bg-gray-700 hover:bg-primary-600 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-gray-100 dark:disabled:hover:bg-gray-700"
                     disabled={idx === scenes.length - 1}
                     aria-label="Sposta scena giù"
                 >

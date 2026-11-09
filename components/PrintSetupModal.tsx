@@ -108,7 +108,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
                     
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-[9px] font-bold text-gray-400 uppercase mb-1 flex items-center gap-1">
+                        <label className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase mb-1 flex items-center gap-1">
                           <Clock size={10} /> Inizio
                         </label>
                         <input 
@@ -119,7 +119,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold text-gray-400 uppercase mb-1 flex items-center gap-1">
+                        <label className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase mb-1 flex items-center gap-1">
                           <Clock size={10} /> Fine
                         </label>
                         <input 
@@ -130,7 +130,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold text-gray-400 uppercase mb-1 flex items-center gap-1">
+                        <label className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase mb-1 flex items-center gap-1">
                           <Coffee size={10} /> Pausa Da
                         </label>
                         <input 
@@ -141,7 +141,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold text-gray-400 uppercase mb-1 flex items-center gap-1">
+                        <label className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase mb-1 flex items-center gap-1">
                           <Coffee size={10} /> Pausa A
                         </label>
                         <input 
