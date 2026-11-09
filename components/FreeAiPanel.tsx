@@ -42,25 +42,36 @@ export function FreeAiPanel({ mode, setMode, status, busy, consent, setConsent, 
     return () => { cancelled = true; if (widget !== undefined) window.turnstile?.remove(widget); };
   }, [showWidget, status.siteKey, tokenVersion, onToken]);
 
-  return <section aria-label="Modalità di analisi" className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 p-4 text-sm text-blue-950 dark:text-blue-100 space-y-3">
-    <fieldset disabled={busy} className="flex flex-wrap gap-4">
-      <legend className="font-bold mb-2">Scegli come analizzare la sceneggiatura</legend>
-      <label className="flex items-center gap-2"><input type="radio" name="analysisMode" checked={mode === 'local'} onChange={() => setMode('local')} />Locale, senza AI</label>
-      <label className="flex items-center gap-2"><input type="radio" name="analysisMode" checked={mode === 'ai'} onChange={() => setMode('ai')} />AI gratuita Cloudflare</label>
+  const notReady = status.code === 'NOT_CONFIGURED';
+  const option = (value: 'local' | 'ai', title: string, desc: string, disabled = false) => (
+    <label className={`relative flex gap-3 rounded-xl border p-4 transition-colors ${
+      disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+    } ${mode === value ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40 ring-1 ring-blue-600' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-400 dark:hover:border-gray-600'}`}>
+      <input type="radio" name="analysisMode" className="mt-1 accent-blue-600" checked={mode === value} disabled={disabled} onChange={() => setMode(value)} />
+      <span className="flex flex-col gap-0.5">
+        <span className="font-bold text-gray-900 dark:text-white">{title}</span>
+        <span className="text-sm text-gray-600 dark:text-gray-400">{desc}</span>
+      </span>
+    </label>
+  );
+
+  return <section aria-label="Modalità di analisi" className="flex flex-col gap-3 text-sm">
+    <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
+      <legend className="text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-2">Come analizzarla</legend>
+      {option('local', 'Sul dispositivo', 'Il file non lascia il tuo dispositivo. Riconosce scene, personaggi e ottavi. Sempre disponibile.')}
+      {option('ai', notReady ? 'Con AI · presto disponibile' : 'Con AI gratuita', 'In più: sinossi ed elementi di spoglio (oggetti, veicoli, costumi). Il testo viene inviato a Cloudflare.', notReady && mode !== 'ai')}
     </fieldset>
-    {mode === 'local' ? <p>Il PDF resta nel browser. Scene, personaggi ed elementi vengono riconosciuti con regole e dizionari, senza token né chiavi API.</p> : <>
-      <p>Struttura locale + elementi e sinossi con AI. Nessun passaggio a modelli a pagamento. La quota è condivisa da tutti gli utenti, non è un credito personale.</p>
+    {mode === 'ai' && <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 text-gray-800 dark:text-gray-200">
       <p role="status" aria-live="polite" className="font-semibold">{status.message}</p>
-      {status.retryAt && !status.available && <p>Nuova verifica automatica: {new Date(status.retryAt).toLocaleString('it-IT')}. Il pulsante si riabilita solo dopo la conferma del servizio.</p>}
-      {status.remainingCalls !== undefined && status.available && <p>Richieste disponibili nel limite di sicurezza del sito: {status.remainingCalls}. Una sceneggiatura può richiederne diverse; la quota effettiva Cloudflare può esaurirsi prima.</p>}
-      <button type="button" disabled={busy} className="underline font-semibold disabled:opacity-50" onClick={refresh}>Aggiorna disponibilità</button>
-      <label className="flex items-start gap-2"><input className="mt-1" type="checkbox" checked={consent} disabled={busy} onChange={e => setConsent(e.target.checked)} />
-        <span>Acconsento all’invio del testo del copione a Cloudflare per l’analisi AI. Ho l’autorizzazione a condividerlo. Il PDF originale non viene caricato.</span>
-      </label>
+      {status.retryAt && !status.available && <p>Nuova verifica automatica: {new Date(status.retryAt).toLocaleString('it-IT')}.</p>}
+      {status.remainingCalls !== undefined && status.available && <p className="text-gray-600 dark:text-gray-400">Richieste disponibili oggi: {status.remainingCalls}. La quota è condivisa da tutti gli utenti; un copione può richiederne diverse.</p>}
+      {!notReady && <button type="button" disabled={busy} className="underline font-semibold disabled:opacity-50" onClick={refresh}>Aggiorna disponibilità</button>}
+      {status.available && <label className="flex items-start gap-2"><input className="mt-1 accent-blue-600" type="checkbox" checked={consent} disabled={busy} onChange={e => setConsent(e.target.checked)} />
+        <span>Acconsento all’invio del testo del copione a Cloudflare per l’analisi e ho l’autorizzazione a condividerlo. Il file originale non viene caricato.</span>
+      </label>}
       {showWidget && <div ref={container} className="min-h-16" />}
-      {widgetError && <p role="alert">{widgetError}</p>}
-      <p>Se la quota termina, i risultati parziali restano in questa scheda per riprendere premendo Inizia Analisi dopo il rinnovo. Il progetto viene aggiornato solo ad analisi completa.</p>
-    </>}
-    <p>PDF con testo selezionabile, massimo 50 MB / 500 pagine. Scansioni e fotografie richiedono prima un OCR.</p>
+      {widgetError && <p role="alert" className="text-red-700 dark:text-red-400">{widgetError}</p>}
+      {status.available && <p className="text-gray-600 dark:text-gray-400">Se la quota termina a metà, i risultati parziali restano qui: riprendi dopo il rinnovo. Il progetto si aggiorna solo ad analisi completa.</p>}
+    </div>}
   </section>;
 }

@@ -6,7 +6,7 @@ import { Stripboard, Scene, Project, ProductionElement } from '../types';
 import { Button } from '../components/Button';
 import { PlanAccordionItem } from '../components/PlanAccordionItem';
 import { ConfirmationModal } from '../components/ConfirmationModal';
-import { ClipboardList } from 'lucide-react';
+import { FileText, SquarePen } from 'lucide-react';
 
 export const StripboardView: React.FC = () => {
     const navigate = useNavigate();
@@ -119,17 +119,32 @@ export const StripboardView: React.FC = () => {
 
     if (boards.length === 0) {
         return (
-            <div className="max-w-4xl mx-auto p-8 text-center space-y-6">
-                <div className="w-20 h-20 bg-gray-200 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto">
-                    <ClipboardList size="1em" className="inline-block align-[-0.125em] text-3xl text-gray-600" aria-hidden="true" />
+            <div className="flex flex-col gap-6">
+                <header className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">{project?.name || 'Progetto'}</span>
+                    <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">Piano di lavorazione</h1>
+                </header>
+                <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-6 sm:p-8 flex flex-col gap-5">
+                    {/* Empty stripboard preview in the standard strip colours */}
+                    <div className="flex flex-col gap-1.5 max-w-sm" aria-hidden="true">
+                        <span className="h-3 rounded-sm border bg-strip-int-day border-strip-int-day-b" />
+                        <span className="h-3 w-4/5 rounded-sm border bg-strip-ext-day border-strip-ext-day-b" />
+                        <span className="h-3 w-3/5 rounded-sm border bg-strip-int-night border-strip-int-night-b" />
+                        <span className="h-2 rounded-sm bg-gray-900 dark:bg-gray-100" />
+                    </div>
+                    <div>
+                        <h2 className="text-xl font-extrabold text-gray-900 dark:text-white mb-1">Nessun piano ancora</h2>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">Importa la sceneggiatura: le scene diventano strisce colorate da distribuire nelle giornate di ripresa.</p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                        <Button onClick={() => navigate('/script')} className="h-12 px-5 flex items-center justify-center gap-2">
+                            <FileText size={18} aria-hidden="true" /> Importa sceneggiatura
+                        </Button>
+                        <Button variant="secondary" onClick={() => navigate('/stripboard/manual/create')} className="h-12 px-5 flex items-center justify-center gap-2">
+                            <SquarePen size={18} aria-hidden="true" /> Crea a mano
+                        </Button>
+                    </div>
                 </div>
-                <div>
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Nessun Piano di Lavorazione</h2>
-                    <p className="text-gray-500 dark:text-gray-400">Importa una sceneggiatura per generare il primo piano.</p>
-                </div>
-                <Button onClick={() => navigate('/script')} className="mx-auto">
-                    Importa Sceneggiatura
-                </Button>
             </div>
         );
     }
