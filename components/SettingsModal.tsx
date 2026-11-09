@@ -8,7 +8,7 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
   const [language, setLanguage] = useState<'it' | 'en'>('it');
   const { t } = useTranslation();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -41,7 +41,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   useEffect(() => {
     // Check local storage or system preference, default to dark
     const storedTheme = localStorage.getItem('smartset_theme');
-    const isDark = storedTheme === 'dark' || (!storedTheme && true); // Default to dark
+    const isDark = storedTheme === 'dark'; // Default: light (Carta)
     setDarkMode(isDark);
 
     const storedLang = localStorage.getItem('smartset_lang') as 'it' | 'en';
@@ -75,7 +75,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-gray-900/40" onClick={onClose}>
       <div 
         className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl w-full max-w-sm p-6 shadow-2xl transition-colors duration-300"
         onClick={(e) => e.stopPropagation()}

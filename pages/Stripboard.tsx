@@ -6,7 +6,7 @@ import { Stripboard, Scene, Project, ProductionElement } from '../types';
 import { Button } from '../components/Button';
 import { PlanAccordionItem } from '../components/PlanAccordionItem';
 import { ConfirmationModal } from '../components/ConfirmationModal';
-import { ChevronRight, ClipboardList } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 
 export const StripboardView: React.FC = () => {
     const navigate = useNavigate();
@@ -41,6 +41,8 @@ export const StripboardView: React.FC = () => {
             projectScenes.forEach(s => sceneMap[s.id] = s);
             setScenes(sceneMap);
             setBoards(fetchedBoards);
+            // A single plan is the common case: open it straight away.
+            if (fetchedBoards.length === 1) setOpenBoardId(fetchedBoards[0].id);
             setElements(projectElements);
         } catch (error) {
             console.error("Failed to load data", error);
@@ -107,10 +109,10 @@ export const StripboardView: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="max-w-4xl mx-auto p-8 space-y-4">
-                <div className="h-8 bg-gray-800 rounded w-1/3 animate-pulse"></div>
-                <div className="h-20 bg-gray-800 rounded-2xl animate-pulse"></div>
-                <div className="h-20 bg-gray-800 rounded-2xl animate-pulse"></div>
+            <div className="space-y-4">
+                <div className="h-8 bg-gray-200 dark:bg-gray-800 rounded w-1/3 animate-pulse"></div>
+                <div className="h-20 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse"></div>
+                <div className="h-20 bg-gray-200 dark:bg-gray-800 rounded-xl animate-pulse"></div>
             </div>
         );
     }
@@ -118,7 +120,7 @@ export const StripboardView: React.FC = () => {
     if (boards.length === 0) {
         return (
             <div className="max-w-4xl mx-auto p-8 text-center space-y-6">
-                <div className="w-20 h-20 bg-gray-800 rounded-full flex items-center justify-center mx-auto">
+                <div className="w-20 h-20 bg-gray-200 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto">
                     <ClipboardList size="1em" className="inline-block align-[-0.125em] text-3xl text-gray-600" aria-hidden="true" />
                 </div>
                 <div>
@@ -133,27 +135,13 @@ export const StripboardView: React.FC = () => {
     }
 
     return (
-        <div className="max-w-4xl mx-auto py-8 px-4 h-[calc(100vh-80px)] flex flex-col">
-            <header className="mb-8">
-                <div className="flex items-center gap-4 mb-4">
-                    <button 
-                        onClick={() => navigate('/')}
-                        className="w-10 h-10 flex items-center justify-center bg-gray-100 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-full text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
-                        title="Torna alla Suite"
-                    >
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-                    </button>
-                    <div className="flex items-center gap-2 text-sm text-gray-500">
-                       <span>{project?.name || 'Progetto'}</span>
-                       <ChevronRight size="1em" className="inline-block align-[-0.125em] text-[10px]" aria-hidden="true" />
-                       <span className="text-gray-900 dark:text-white font-bold uppercase tracking-wider">PDL</span>
-                    </div>
-                </div>
-                <h1 className="text-3xl font-black text-gray-900 dark:text-white mb-2">Piani di Lavorazione</h1>
-                <p className="text-gray-500 dark:text-gray-400">Gestisci i tuoi piani e ottimizza le giornate di ripresa.</p>
+        <div className="flex flex-col gap-6">
+            <header className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">{project?.name || 'Progetto'}</span>
+                <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">Piano di lavorazione</h1>
             </header>
 
-            <div className="flex-1 overflow-y-auto space-y-4 pb-20 no-scrollbar">
+            <div className="space-y-4">
                 {boards.map(board => (
                     <PlanAccordionItem
                         key={board.id}
