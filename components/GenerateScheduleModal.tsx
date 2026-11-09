@@ -22,7 +22,7 @@ export const GenerateScheduleModal: React.FC<GenerateScheduleModalProps> = ({ pr
     const end = new Date(endDate);
     const dayList = [];
 
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
       dayList.push({
         date: d.toISOString().split('T')[0],
         scenes: ''

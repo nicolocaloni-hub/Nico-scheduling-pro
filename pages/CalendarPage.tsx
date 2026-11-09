@@ -5,6 +5,7 @@ import { CalendarEvent, Project, Scene } from '../types';
 import { Button } from '../components/Button';
 import { DayEventsSheet } from '../components/DayEventsSheet';
 import { GenerateScheduleModal } from '../components/GenerateScheduleModal';
+import { localISODate } from '../lib/date';
 
 export const CalendarPage: React.FC = () => {
   const navigate = useNavigate();
@@ -53,7 +54,7 @@ export const CalendarPage: React.FC = () => {
   };
 
   const handleDayClick = (day: number) => {
-    const dateStr = new Date(currentDate.getFullYear(), currentDate.getMonth(), day + 1).toISOString().split('T')[0];
+    const dateStr = localISODate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day));
     setSelectedDate(dateStr);
   };
 
@@ -62,7 +63,8 @@ export const CalendarPage: React.FC = () => {
     const month = currentDate.getMonth();
     const daysInMonth = getDaysInMonth(year, month);
     const firstDay = getFirstDayOfMonth(year, month);
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = localISODate();
+    const shootDaySet = new Set(project?.shootDays ?? []);
 
     const blanks = Array(firstDay).fill(null);
     const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
@@ -80,9 +82,7 @@ export const CalendarPage: React.FC = () => {
         ))}
 
         {days.map(day => {
-          const dateStr = new Date(year, month, day + 1).toISOString().split('T')[0]; // +1 because Date constructor is 0-indexed for month but day is 1-indexed? Wait. new Date(y, m, d) -> d is 1-31.
-          // Actually ISO string conversion might be tricky with timezones. 
-          // Let's use a simpler string construction to match the storage format YYYY-MM-DD
+          // Build YYYY-MM-DD directly to match the storage format without timezone shifts
           const dStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
           
           const dayEvents = events.filter(e => e.date === dStr);
@@ -91,8 +91,9 @@ export const CalendarPage: React.FC = () => {
           const isToday = dStr === todayStr;
 
           // Check if date is within project duration
-          let isProjectDay = false;
-          if (project && project.startDate && project.endDate) {
+          // Explicit shoot days win; otherwise fall back to the start–end range.
+          let isProjectDay = shootDaySet.has(dStr);
+          if (shootDaySet.size === 0 && project && project.startDate && project.endDate) {
             // Normalize project dates to YYYY-MM-DD strings for safe comparison
             const pStart = project.startDate.split('T')[0];
             const pEnd = project.endDate.split('T')[0];

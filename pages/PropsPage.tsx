@@ -132,7 +132,7 @@ export const PropsPage: React.FC = () => {
              {(loadingSuggestions || suggestions.length > 0) && (
                <div className="bg-blue-900/20 border border-blue-800/50 rounded-xl p-4 text-left animate-in fade-in slide-in-from-bottom-2">
                  <h3 className="text-blue-300 font-bold text-sm mb-2 flex items-center gap-2">
-                   <i className="fa-solid fa-sparkles"></i> Suggerimenti dell'AI:
+                   <i className="fa-solid fa-wand-magic-sparkles"></i> Suggerimenti dell'AI:
                  </h3>
                  {loadingSuggestions ? (
                    <div className="text-xs text-blue-400 animate-pulse">Analisi contesto in corso...</div>
