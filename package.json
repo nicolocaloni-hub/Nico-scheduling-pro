@@ -11,15 +11,17 @@
     "test": "node --experimental-transform-types --test services/*.test.ts lib/*.test.ts lib/*/*.test.ts cloudflare/*.test.ts"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "@hello-pangea/dnd": "^18.0.1",
     "html2canvas": "^1.4.1",
-    "jspdf": "^2.5.1",
-    "jspdf-autotable": "^3.8.2",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.575.0",
-    "pdfjs-dist": "^5.6.205",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-router-dom": "^7.13.0"
+    "react-router-dom": "^7.18.5"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

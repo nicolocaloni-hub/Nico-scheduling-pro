@@ -9,7 +9,7 @@ export const isDocx = (file: File) => file.name.toLowerCase().endsWith('.docx');
 
 export async function analyzeScriptLocally(file: File, onProgress: (message: string) => void = () => {}) {
   if (isDocx(file)) {
-    if (file.size > 50 * 1024 * 1024) throw new Error('Il DOCX supera 50 MB.');
+    if (file.size > 25 * 1024 * 1024) throw new Error('Il DOCX supera 25 MB.');
     onProgress('Lettura locale del documento Word...');
     const { docxToScriptLines } = await import('./docxScript');
     const lines = await docxToScriptLines(file);
@@ -19,7 +19,7 @@ export async function analyzeScriptLocally(file: File, onProgress: (message: str
     return result;
   }
   if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') throw new Error('Seleziona un file PDF o DOCX.');
-  if (file.size > 50 * 1024 * 1024) throw new Error('Il PDF supera 50 MB. Esporta una versione testuale più leggera.');
+  if (file.size > 25 * 1024 * 1024) throw new Error('Il PDF supera 25 MB. Esporta una versione testuale più leggera.');
   const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
   try {
     const document = await task.promise;

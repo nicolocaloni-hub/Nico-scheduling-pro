@@ -194,6 +194,13 @@ export const ScriptImport: React.FC = () => {
           return;
         }
 
+        if (file.size > 25 * 1024 * 1024) {
+          setSelectedFile(null);
+          setError("Il file supera 25 MB.");
+          setImportState('error');
+          return;
+        }
+
         setSelectedFile(file);
         setImportState('selected');
         setError(null);

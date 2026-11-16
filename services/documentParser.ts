@@ -14,7 +14,10 @@ const isPdf = (file: File) => (
   || file.name.toLowerCase().endsWith('.pdf')
 );
 
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
 const parsePdf = async (file: File): Promise<ParsedCrewMember[]> => {
+  if (file.size > MAX_FILE_BYTES) throw new Error('Il file supera 25 MB.');
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   const pages: PositionedText[][] = [];

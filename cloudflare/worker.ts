@@ -187,7 +187,8 @@ async function route(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const origin = request.headers.get('Origin') || '';
+    const origin = request.headers.get('Origin');
+    if (!origin) return fail('FORBIDDEN', 'Origine non autorizzata.', 403);
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     if (!allowed.includes(origin)) return fail('FORBIDDEN', 'Origine non autorizzata.', 403);
     let response: Response;

@@ -57,7 +57,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
   const analysisAbort = useRef<AbortController | null>(null);
 
   const addLog = (msg: string) => {
-    console.log(msg);
+    if (import.meta.env.DEV) console.log(msg);
     setLogs(prev => [`[${new Date().toLocaleTimeString()}] ${msg}`, ...prev].slice(0, 50));
   };
 

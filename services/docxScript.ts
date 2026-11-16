@@ -1,5 +1,26 @@
 import type { ScriptLine } from './screenplayParser.ts';
 
+const MAX_INFLATED_BYTES = 50 * 1024 * 1024;
+
+/** Reads a stream to text, aborting once more than `max` bytes are produced (zip-bomb guard). */
+async function readCapped(stream: ReadableStream<Uint8Array>, max: number): Promise<string> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let out = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      throw new Error('Il documento DOCX è troppo grande una volta decompresso.');
+    }
+    out += decoder.decode(value, { stream: true });
+  }
+  return out + decoder.decode();
+}
+
 /** Reads one entry of a ZIP archive (the .docx container) using the platform's DecompressionStream. */
 // shortcut: no ZIP64 or encrypted archives; Word/Pages/Final Draft .docx exports are neither.
 export async function readZipEntry(buffer: ArrayBuffer, name: string): Promise<string | null> {
@@ -28,7 +49,7 @@ export async function readZipEntry(buffer: ArrayBuffer, name: string): Promise<s
       if (method === 0) return decoder.decode(data);
       if (method !== 8) throw new Error('Compressione DOCX non supportata.');
       const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      return await new Response(stream).text();
+      return await readCapped(stream, MAX_INFLATED_BYTES);
     }
     p += 46 + nameLen + extraLen + commentLen;
   }
@@ -73,6 +94,7 @@ export function documentXmlToLines(xml: string): ScriptLine[] {
 }
 
 export async function docxToScriptLines(file: Blob): Promise<ScriptLine[]> {
+  if (file.size > 25 * 1024 * 1024) throw new Error('Il file supera 25 MB.');
   const xml = await readZipEntry(await file.arrayBuffer(), 'word/document.xml');
   if (!xml) throw new Error('Il file non contiene un documento Word leggibile.');
   return documentXmlToLines(xml);
