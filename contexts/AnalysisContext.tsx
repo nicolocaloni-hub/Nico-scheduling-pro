@@ -1,14 +1,13 @@
 import React, { createContext, useContext, useState, useRef, ReactNode } from 'react';
 import { ImportState } from '../components/AiStatusBar';
 import { db } from '../services/store';
-import { enrichWithFreeAi, FreeAiError } from '../services/freeAiClient';
+import { enrichWithAnalyzer, enrichWithFreeAi, FreeAiError } from '../services/freeAiClient';
+import { analyzeWithOpenRouter } from '../services/openRouter';
 import type { FreeAiStatus } from '../services/freeAiContract';
 
-interface FreeAiOptions {
-  workerUrl: string;
-  turnstileToken: string;
-  onBlocked: (status: FreeAiStatus) => void;
-}
+type FreeAiOptions =
+  | { kind: 'cloudflare'; workerUrl: string; turnstileToken: string; onBlocked: (status: FreeAiStatus) => void }
+  | { kind: 'openrouter'; key: string };
 
 interface AnalysisContextType {
   importState: ImportState;
@@ -178,7 +177,9 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
     analysisAbort.current = controller;
     const isCurrent = () => run === analysisRun.current && (localStorage.getItem('currentProjectId') || '') === projectId;
     
-    addLog(ai ? 'Lettura locale del PDF; il testo verrà analizzato da Cloudflare AI gratuita.' : 'Lettura del PDF sul dispositivo: nessun invio a servizi AI.');
+    addLog(!ai ? 'Lettura del PDF sul dispositivo: nessun invio a servizi AI.'
+      : ai.kind === 'openrouter' ? 'Lettura locale del copione; il testo verrà analizzato con il tuo account OpenRouter.'
+      : 'Lettura locale del copione; il testo verrà analizzato da Cloudflare AI gratuita.');
     setImportState('uploading');
     setError(null);
 
@@ -190,13 +191,16 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
         if (isCurrent()) addLog(message);
       });
       if (!isCurrent()) return;
-      if (ai) {
-        result = await enrichWithFreeAi(result, { ...ai, signal: controller.signal,
-          onProgress: message => {
-            if (!isCurrent()) { controller.abort(); return; }
-            addLog(message);
-          },
-        });
+      const onProgress = (message: string) => {
+        if (!isCurrent()) { controller.abort(); return; }
+        addLog(message);
+      };
+      if (ai?.kind === 'cloudflare') {
+        result = await enrichWithFreeAi(result, { ...ai, signal: controller.signal, onProgress });
+      } else if (ai?.kind === 'openrouter') {
+        result = await enrichWithAnalyzer(result, { signal: controller.signal, onProgress,
+          label: 'OpenRouter (modelli gratuiti)', modelUsed: 'OpenRouter · modelli gratuiti + parser locale',
+          analyze: (text, signal) => analyzeWithOpenRouter(ai.key, text, signal) });
       }
       if (!isCurrent()) return;
 
@@ -219,7 +223,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
       console.error("Analysis failed:", err);
       const currentPid = localStorage.getItem('currentProjectId') || '';
       if (currentPid === projectId && run === analysisRun.current) {
-        if (err instanceof FreeAiError) ai?.onBlocked(err.status);
+        if (err instanceof FreeAiError && ai?.kind === 'cloudflare') ai.onBlocked(err.status);
         setError(err.message || "Errore sconosciuto durante l'analisi.");
         setImportState('error');
         addLog(`[CRITICAL] ${err.message}`);
