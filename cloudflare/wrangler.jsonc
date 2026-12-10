@@ -10,7 +10,9 @@
   "vars": {
     "FREE_PLAN_CONFIRMED": "false",
     "ALLOWED_ORIGINS": "https://schedulingpro.smart-set.it,https://nico-scheduling-pro.vercel.app",
-    "TURNSTILE_SITE_KEY": ""
+    "TURNSTILE_SITE_KEY": "",
+    "SUPABASE_URL": "https://fkgyrjmgyipazskqnxwd.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_5QvKJlW0lDFmcmeqwMIjog_atOpG4Ar"
   },
   "observability": { "enabled": true }
 }

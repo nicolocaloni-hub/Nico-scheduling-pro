@@ -3,6 +3,7 @@ import { ImportState } from '../components/AiStatusBar';
 import { db } from '../services/store';
 import { enrichWithAnalyzer, enrichWithFreeAi, FreeAiError } from '../services/freeAiClient';
 import { analyzeWithOpenRouter } from '../services/openRouter';
+import { getAccessToken } from '../services/cloud';
 import type { FreeAiStatus } from '../services/freeAiContract';
 
 type FreeAiOptions =
@@ -196,7 +197,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
         addLog(message);
       };
       if (ai?.kind === 'cloudflare') {
-        result = await enrichWithFreeAi(result, { ...ai, signal: controller.signal, onProgress });
+        result = await enrichWithFreeAi(result, { ...ai, signal: controller.signal, onProgress, accessToken: getAccessToken() });
       } else if (ai?.kind === 'openrouter') {
         result = await enrichWithAnalyzer(result, { signal: controller.signal, onProgress,
           label: 'OpenRouter (modelli gratuiti)', modelUsed: 'OpenRouter · modelli gratuiti + parser locale',

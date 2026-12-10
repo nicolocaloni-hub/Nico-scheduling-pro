@@ -9,13 +9,21 @@ if (!rootElement) {
 }
 
 const root = ReactDOM.createRoot(rootElement);
-// Coming back from OpenRouter (?code=...): exchange the code before the router reads the URL.
-import('./services/openRouter').then(m => m.completeOpenRouterConnect()).catch(() => 'failed' as const)
-  .then(result => {
+async function boot() {
+  const cloud = await import('./services/cloud');
+  // Both a password-reset link and OpenRouter come back with ?code=: handle them before the router reads the URL.
+  const recovered = await cloud.completePasswordRecovery().catch(() => false);
+  if (!recovered) {
+    const result = await import('./services/openRouter').then(m => m.completeOpenRouterConnect()).catch(() => 'failed' as const);
     if (result !== 'none') sessionStorage.setItem('nsp_openrouter_result', result);
-    root.render(
-      <React.StrictMode>
-        <App />
-      </React.StrictMode>
-    );
-  });
+  }
+  // Signed-in users: download projects saved from other devices before the first screen.
+  await cloud.startCloud();
+}
+boot().catch(() => {}).finally(() => {
+  root.render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
+});

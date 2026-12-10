@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../services/store';
-import { Settings, Plus, FileUp, ArrowRight } from 'lucide-react';
+import { Settings, Plus, FileUp, ArrowRight, UserRound } from 'lucide-react';
 import { Project, ProductionType, Scene, ProductionElement, ElementCategory } from '../types';
 import { localISODate } from '../lib/date';
 import { formatEighths, sceneEighths, stripTone, TONE_CLASSES, parseDay } from '../lib/strips';
@@ -110,6 +110,14 @@ export const Dashboard: React.FC = () => {
                 aria-label={t('settings')}
             >
                 <Settings size={20} />
+            </button>
+            <button
+                type="button"
+                onClick={() => navigate('/account')}
+                className="md:hidden w-11 h-11 shrink-0 flex items-center justify-center rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300"
+                aria-label="Account"
+            >
+                <UserRound size={20} />
             </button>
             <button
                 type="button"

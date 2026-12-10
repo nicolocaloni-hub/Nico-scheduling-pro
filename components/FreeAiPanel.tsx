@@ -82,7 +82,11 @@ export function FreeAiPanel({ mode, setMode, status, busy, consent, setConsent, 
     {mode === 'ai' && <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 text-gray-800 dark:text-gray-200">
       <p role="status" aria-live="polite" className="font-semibold">{status.message}</p>
       {status.retryAt && !status.available && <p>Nuova verifica automatica: {new Date(status.retryAt).toLocaleString('it-IT')}.</p>}
-      {status.remainingCalls !== undefined && status.available && <p className="text-gray-600 dark:text-gray-400">Richieste disponibili oggi: {status.remainingCalls}. La quota è condivisa da tutti gli utenti; un copione può richiederne diverse.</p>}
+      {status.remainingCalls !== undefined && status.available && <p className="text-gray-600 dark:text-gray-400">
+        {status.message.includes('personale')
+          ? <>Parti disponibili oggi con il tuo account: {status.remainingCalls}. Un copione può richiederne diverse.</>
+          : <>Parti disponibili oggi nella riserva ospiti: {status.remainingCalls}, condivise con tutti. <a href="#/account" className="underline font-semibold">Accedi</a> per avere la tua quota personale.</>}
+      </p>}
       {!notReady && <button type="button" disabled={busy} className="underline font-semibold disabled:opacity-50" onClick={refresh}>Aggiorna disponibilità</button>}
       {status.available && <label className="flex items-start gap-2"><input className="mt-1 accent-blue-600" type="checkbox" checked={consent} disabled={busy} onChange={e => setConsent(e.target.checked)} />
         <span>Acconsento all’invio del testo del copione a Cloudflare per l’analisi e ho l’autorizzazione a condividerlo. Il file originale non viene caricato.</span>

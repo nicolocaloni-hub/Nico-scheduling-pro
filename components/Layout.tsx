@@ -1,7 +1,8 @@
 
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { FolderOpen, FileText, Clapperboard, Users, MapPin, Package, Rows3, CalendarDays, ClipboardList, Settings, Grid3x3 } from 'lucide-react';
+import { FolderOpen, FileText, Clapperboard, Users, MapPin, Package, Rows3, CalendarDays, ClipboardList, Settings, Grid3x3, UserRound, Cloud, CloudOff } from 'lucide-react';
+import { getCloud, subscribeCloud } from '../services/cloud';
 import { useTranslation } from '../services/i18n';
 import { SettingsModal } from './SettingsModal';
 
@@ -37,6 +38,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [showSettings, setShowSettings] = useState(false);
+  const [cloud, setCloud] = useState(getCloud);
+  React.useEffect(() => subscribeCloud(setCloud), []);
 
   // Apply theme on mount and listen for changes
   React.useEffect(() => {
@@ -83,6 +86,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           </NavLink>
         ))}
         <div className="flex-1" />
+        <NavLink to="/account" className={sideItem} title={cloud.error || undefined}>
+          {cloud.status === 'guest' ? <UserRound size={18} strokeWidth={1.8} aria-hidden="true" />
+            : cloud.status === 'error' ? <CloudOff size={18} strokeWidth={1.8} className="text-red-600" aria-hidden="true" />
+            : <Cloud size={18} strokeWidth={1.8} className="text-blue-600" aria-hidden="true" />}
+          <span className="truncate">{cloud.status === 'guest' ? 'Accedi' : cloud.email}</span>
+        </NavLink>
         <button type="button" onClick={() => setShowSettings(true)} className={sideItem({ isActive: false })}>
           <Settings size={18} strokeWidth={1.8} aria-hidden="true" />
           {t('nav_settings')}
