@@ -1,5 +1,5 @@
 
-import type { Project, Scene, ProductionElement, Stripboard, ProductionType, Strip, ScriptVersion, CalendarEvent, ODGData, PrintSetup } from "../types";
+import type { Project, Scene, ProductionElement, Stripboard, ProductionType, ScriptVersion, CalendarEvent, ODGData, PrintSetup } from "../types";
 
 const LOCAL_STORAGE_KEY = 'nico_schedule_pro_db_v2';
 
@@ -129,20 +129,6 @@ export const db = {
     if (!state.analysisResults) state.analysisResults = {};
     state.analysisResults[projectId] = result;
     saveState(state);
-  },
-
-  saveSuggestions: async (projectId: string, suggestions: any): Promise<void> => {
-    const state = loadState();
-    if (!state.analysisResults) state.analysisResults = {};
-    if (!state.analysisResults[projectId]) state.analysisResults[projectId] = {};
-    
-    state.analysisResults[projectId].suggestions = suggestions;
-    saveState(state);
-  },
-
-  getSuggestions: async (projectId: string): Promise<any> => {
-    const state = loadState();
-    return state.analysisResults?.[projectId]?.suggestions || null;
   },
 
   getAnalysisResult: async (projectId: string): Promise<any> => {

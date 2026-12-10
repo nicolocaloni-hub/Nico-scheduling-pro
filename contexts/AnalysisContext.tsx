@@ -3,7 +3,7 @@ import { ImportState } from '../components/AiStatusBar';
 import { db } from '../services/store';
 import { enrichWithAnalyzer, enrichWithFreeAi, FreeAiError } from '../services/freeAiClient';
 import { analyzeWithOpenRouter } from '../services/openRouter';
-import { getAccessToken } from '../services/cloud';
+import { getAccessToken } from '../services/cloudState';
 import type { FreeAiStatus } from '../services/freeAiContract';
 
 type FreeAiOptions =

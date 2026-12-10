@@ -7,7 +7,6 @@ import { Project, ProductionType, Scene, ProductionElement, ElementCategory } fr
 import { localISODate } from '../lib/date';
 import { formatEighths, sceneEighths, stripTone, TONE_CLASSES, parseDay } from '../lib/strips';
 import { ProjectCard } from '../components/ProjectCard';
-import { Button } from '../components/Button';
 import { CreateProjectModal } from '../components/CreateProjectModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { ConfirmationModal } from '../components/ConfirmationModal';

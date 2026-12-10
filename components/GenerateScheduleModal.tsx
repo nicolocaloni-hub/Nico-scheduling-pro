@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { CalendarEvent } from '../types';
 import { db } from '../services/store';
 import { Button } from './Button';

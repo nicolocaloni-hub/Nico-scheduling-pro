@@ -2,9 +2,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../services/store';
-import { Scene, ProductionElement, ElementCategory, IntExt, DayNight, ProductionType } from '../types';
+import { ProductionType } from '../types';
 import { Button } from '../components/Button';
-import { AiStatusBar, ImportState } from '../components/AiStatusBar';
+import { AiStatusBar } from '../components/AiStatusBar';
 import { ResultsPreview } from '../components/ResultsPreview';
 import { CreateProjectModal } from '../components/CreateProjectModal';
 import { ConfirmationModal } from '../components/ConfirmationModal';
@@ -12,7 +12,7 @@ import { useTranslation } from '../services/i18n';
 import { useAnalysis } from '../contexts/AnalysisContext';
 import { FreeAiPanel } from '../components/FreeAiPanel';
 import { getFreeAiStatus, loadFreeAiUrl, NOT_CONFIGURED } from '../services/freeAiClient';
-import { getAccessToken } from '../services/cloud';
+import { getAccessToken } from '../services/cloudState';
 import type { FreeAiStatus } from '../services/freeAiContract';
 import { connectOpenRouter, disconnectOpenRouter, getOpenRouterKey } from '../services/openRouter';
 import { FileText, Plus, SquarePen, Upload, ChevronRight } from 'lucide-react';
@@ -23,7 +23,6 @@ export const ScriptImport: React.FC = () => {
   const {
     importState, setImportState,
     selectedFile, setSelectedFile,
-    pdfPreviewUrl, setPdfPreviewUrl,
     error, setError,
     logs, setLogs,
     summary, setSummary,

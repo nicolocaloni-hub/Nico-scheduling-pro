@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../services/store';
 import { CalendarEvent, Project, Scene } from '../types';
-import { Button } from '../components/Button';
 import { DayEventsSheet } from '../components/DayEventsSheet';
 import { GenerateScheduleModal } from '../components/GenerateScheduleModal';
 import { localISODate } from '../lib/date';
@@ -87,7 +86,6 @@ export const CalendarPage: React.FC = () => {
           
           const dayEvents = events.filter(e => e.date === dStr);
           const dayScenes = scenes.filter(s => s.shootDay === dStr);
-          const hasShooting = dayEvents.some(e => e.type === 'shooting') || dayScenes.length > 0;
           const isToday = dStr === todayStr;
 
           // Check if date is within project duration

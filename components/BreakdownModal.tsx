@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { Button } from './Button';
 import { db } from '../services/store';
-import { useTranslation } from '../services/i18n';
-import { Stripboard, Scene, ProductionElement, ElementCategory, IntExt, DayNight } from '../types';
+import { dayTimesLabel } from '../lib/strips';
+import { Stripboard, Scene, ProductionElement, ElementCategory } from '../types';
 import { SceneEditorModal } from './SceneEditorModal';
 import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { Calendar, CheckCircle2, FileText, Info, X } from 'lucide-react';
+import { Calendar, CheckCircle2, FileText, X } from 'lucide-react';
 
 interface BreakdownModalProps {
   board: Stripboard;
@@ -23,7 +22,6 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
   const [view, setView] = useState<'days' | 'scenes'>('days');
   const [editingScene, setEditingScene] = useState<Scene | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const { t } = useTranslation();
 
   const days = React.useMemo(() => {
     return Array.from(new Set((Object.values(scenes) as Scene[]).map(s => s.shootDay).filter(Boolean))).sort() as string[];
@@ -63,11 +61,7 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
         const showBanner = scene.shootDay !== lastProcessedDay;
         lastProcessedDay = scene.shootDay || null;
 
-        const daySetting = scene.shootDay ? setup?.daySettings?.[scene.shootDay] : null;
-        const startTime = daySetting?.startTime || '08:00';
-        const endTime = daySetting?.endTime || '18:00';
-        const pauseStart = daySetting?.pauseStart || '13:00';
-        const pauseEnd = daySetting?.pauseEnd || '14:00';
+        const daySetting = scene.shootDay ? setup?.daySettings?.[scene.shootDay] : undefined;
 
         const yOffset = showBanner ? -7 : -40;
 
@@ -90,6 +84,8 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
           doc.text(`Shoot Day # ${shootDayIndex} ${dateStr}`, 105, 31, { align: 'center' });
           doc.line(10, 33, 200, 33);
           doc.setFont("helvetica", "normal");
+          // Same "Orari/Pausa" banner as the printed stripboard (Impostazioni di stampa).
+          if (setup?.includeExtraBanners) doc.text(dayTimesLabel(daySetting), 105, 38, { align: 'center' });
         }
 
         // Breakdown Sheet Title

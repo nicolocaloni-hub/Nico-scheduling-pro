@@ -1,5 +1,5 @@
 import React from 'react';
-import { ODGData, Scene, ODGSceneEntry, ODGCallEntry, ProductionElement } from '../types';
+import { ODGData, Scene, ODGSceneEntry, ProductionElement } from '../types';
 
 const CREW_DEPARTMENTS: Record<string, string[]> = {
   'REGIA': ['Regista', 'Aiuto Regista', 'Assistente alla Regia', "Segretaria d'edizione"],
@@ -77,7 +77,7 @@ export const ODGPrintTemplate: React.FC<ODGPrintTemplateProps> = ({ data, projec
         dayNight: (s.manualData.dayNight || 'GIORNO') as never,
         slugline: s.manualData.slugline || 'SCENA MANUALE',
         locationName: s.manualData.locationName || '',
-        elementIds: [],
+        elementIds: [] as string[],
         pageCountInEighths: s.manualData.pages || '',
         manualCastIds: s.manualData.castIds || ''
       };
