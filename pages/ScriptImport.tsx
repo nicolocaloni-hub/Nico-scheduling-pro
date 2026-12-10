@@ -13,6 +13,7 @@ import { useAnalysis } from '../contexts/AnalysisContext';
 import { FreeAiPanel } from '../components/FreeAiPanel';
 import { getFreeAiStatus, loadFreeAiUrl, NOT_CONFIGURED } from '../services/freeAiClient';
 import { getAccessToken } from '../services/cloudState';
+import { confirmDialog, showNotice } from '../services/dialogs';
 import type { FreeAiStatus } from '../services/freeAiContract';
 import { connectOpenRouter, disconnectOpenRouter, getOpenRouterKey } from '../services/openRouter';
 import { FileText, Plus, SquarePen, Upload, ChevronRight } from 'lucide-react';
@@ -154,7 +155,7 @@ export const ScriptImport: React.FC = () => {
     const newProject = await db.createProject(name, type);
     
     try {
-      if (previewData) {
+      if (previewData && summary) {
         await saveResultsToDb(previewData, newProject.id, selectedFile?.name || 'Sceneggiatura Salvata', { summary, modelUsed });
       }
     } catch (err) {
@@ -169,8 +170,7 @@ export const ScriptImport: React.FC = () => {
     setShowCreateModal(false);
     addLog(`Progetto "${name}" creato con successo.`);
     
-    // Feedback to user
-    alert(`Progetto "${name}" creato con successo!`);
+    showNotice(`Progetto "${name}" creato.`);
   };
 
   // Banner Long Press Logic - REMOVED as per request.
@@ -211,7 +211,7 @@ export const ScriptImport: React.FC = () => {
         setModelUsed(undefined);
         setLogs([]);
         addLog(`File selezionato: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
-      } catch (err: any) {
+      } catch (err) {
         console.error("Error handling file selection:", err);
         setError("Errore durante la selezione del file. Riprova.");
         setImportState('error');
@@ -221,7 +221,7 @@ export const ScriptImport: React.FC = () => {
   const handleStartAnalysis = async () => {
     if (!canAnalyze) return;
     if (projectId && (await db.getProjectScenes(projectId)).length > 0) {
-      if (!window.confirm('Importando questa sceneggiatura sostituirai scene, elementi e piani di lavorazione del progetto corrente. Continuare?')) return;
+      if (!await confirmDialog({ title: 'Sostituire lo spoglio?', message: 'Importando questa sceneggiatura sostituirai scene, elementi e piani di lavorazione del progetto corrente.', confirmText: 'Importa', danger: true })) return;
     }
     const ai = mode === 'ai' ? { kind: 'cloudflare' as const, workerUrl, turnstileToken, onBlocked }
       : mode === 'openrouter' ? { kind: 'openrouter' as const, key: openRouterKey } : undefined;

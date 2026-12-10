@@ -4,6 +4,9 @@ import { db } from '../services/store';
 import { enrichWithAnalyzer, enrichWithFreeAi, FreeAiError } from '../services/freeAiClient';
 import { analyzeWithOpenRouter } from '../services/openRouter';
 import { getAccessToken } from '../services/cloudState';
+import { sceneEighths } from '../lib/strips';
+import { ElementCategory, type ProductionElement, type Scene } from '../types';
+import type { AnalysisData, AnalysisSummary } from '../services/screenplayParser';
 import type { FreeAiStatus } from '../services/freeAiContract';
 
 type FreeAiOptions =
@@ -16,9 +19,9 @@ interface AnalysisContextType {
   pdfPreviewUrl: string | null;
   error: string | null;
   logs: string[];
-  summary: any;
+  summary: AnalysisSummary | null;
   modelUsed: string | undefined;
-  previewData: any;
+  previewData: AnalysisData | null;
   projectId: string | null;
   analysisStartTime: number | null;
   
@@ -27,16 +30,16 @@ interface AnalysisContextType {
   setPdfPreviewUrl: (url: string | null) => void;
   setError: (error: string | null) => void;
   setLogs: (logs: string[] | ((prev: string[]) => string[])) => void;
-  setSummary: (summary: any) => void;
+  setSummary: (summary: AnalysisSummary | null) => void;
   setModelUsed: (model: string | undefined) => void;
-  setPreviewData: (data: any) => void;
+  setPreviewData: (data: AnalysisData | null) => void;
   setProjectId: (id: string | null) => void;
   setAnalysisStartTime: (time: number | null) => void;
   
   addLog: (msg: string) => void;
   startAnalysis: (projectId: string, ai?: FreeAiOptions) => Promise<void>;
   resetAnalysisState: () => void;
-  saveResultsToDb: (data: any, targetProjectId: string, fileName: string, analysisInfo?: { summary: any; modelUsed?: string }) => Promise<void>;
+  saveResultsToDb: (data: AnalysisData, targetProjectId: string, fileName: string, analysisInfo?: { summary: AnalysisSummary; modelUsed?: string }) => Promise<void>;
 }
 
 const AnalysisContext = createContext<AnalysisContextType | undefined>(undefined);
@@ -47,9 +50,9 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
-  const [summary, setSummary] = useState<any>(null);
+  const [summary, setSummary] = useState<AnalysisSummary | null>(null);
   const [modelUsed, setModelUsed] = useState<string | undefined>(undefined);
-  const [previewData, setPreviewData] = useState<any>(null);
+  const [previewData, setPreviewData] = useState<AnalysisData | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [analysisStartTime, setAnalysisStartTime] = useState<number | null>(null);
   const analysisRun = useRef(0);
@@ -76,14 +79,14 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
     setAnalysisStartTime(null);
   };
 
-  const saveResultsToDb = async (data: any, targetProjectId: string, fileName: string, analysisInfo?: { summary: any; modelUsed?: string }) => {
+  const saveResultsToDb = async (data: AnalysisData, targetProjectId: string, fileName: string, analysisInfo?: { summary: AnalysisSummary; modelUsed?: string }) => {
     if (!targetProjectId) return;
     
     addLog("Sincronizzazione database locale...");
     
-    const elementsMap: Record<string, any> = {};
-    const elements: any[] = (data.elements || []).map((el: any) => {
-      const newEl = {
+    const elementsMap: Record<string, ProductionElement> = {};
+    const elements: ProductionElement[] = (data.elements || []).map(el => {
+      const newEl: ProductionElement = {
         id: crypto.randomUUID(),
         projectId: targetProjectId,
         name: el.name,
@@ -94,16 +97,16 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
     });
 
     // Check for elements in sceneElements that are not in elementsMap
-    const additionalElements: any[] = [];
-    (data.scenes || []).forEach((s: any) => {
+    const additionalElements: ProductionElement[] = [];
+    (data.scenes || []).forEach(s => {
       const elementNames = data.sceneElements?.[s.sceneNumber] || [];
       elementNames.forEach((name: string) => {
         if (name && !elementsMap[name.toLowerCase()]) {
-          const newEl = {
+          const newEl: ProductionElement = {
             id: crypto.randomUUID(),
             projectId: targetProjectId,
             name: name,
-            category: 'Cast' // Default to Cast if unknown
+            category: ElementCategory.Cast // Default to Cast if unknown
           };
           elementsMap[name.toLowerCase()] = newEl;
           additionalElements.push(newEl);
@@ -119,9 +122,9 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
     const shootDays = project?.shootDays || [];
     const scenesPerDay = shootDays.length > 0 ? Math.ceil((data.scenes || []).length / shootDays.length) : 0;
 
-    const scenes: any[] = (data.scenes || []).map((s: any, index: number) => {
+    const scenes: Scene[] = (data.scenes || []).map((s, index) => {
       const elementNames = data.sceneElements?.[s.sceneNumber] || [];
-      const elementIds = elementNames.map((name: string) => elementsMap[name.toLowerCase()]?.id).filter((id: any) => !!id) as string[];
+      const elementIds = elementNames.map((name: string) => elementsMap[name.toLowerCase()]?.id).filter((id): id is string => !!id);
 
       // Distribute scenes to days if shootDays exist
       let assignedDay = undefined;
@@ -131,22 +134,6 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
               assignedDay = shootDays[dayIndex];
           }
       }
-
-      // Helper function to parse eighths
-      const parseEighthsToFloat = (eighthsStr: string): number => {
-        if (!eighthsStr) return 0;
-        const parts = eighthsStr.trim().split(' ');
-        let total = 0;
-        for (const part of parts) {
-          if (part.includes('/')) {
-            const [num, den] = part.split('/');
-            total += parseInt(num, 10) / parseInt(den, 10);
-          } else {
-            total += parseInt(part, 10);
-          }
-        }
-        return total;
-      };
 
       return {
         id: crypto.randomUUID(),
@@ -158,7 +145,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
         setName: s.setName || 'SET',
         locationName: s.locationName || 'LOCATION',
         pageCountInEighths: s.pageCountInEighths || '0 1/8',
-        pages: parseEighthsToFloat(s.pageCountInEighths || '0 1/8'),
+        pages: sceneEighths({ pageCountInEighths: s.pageCountInEighths || '0 1/8' }) / 8,
         synopsis: s.synopsis || '',
         scriptText: s.scriptText || '',
         elementIds,
@@ -220,14 +207,15 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
         addLog("Analisi completata.");
       }
 
-    } catch (err: any) {
+    } catch (err) {
       console.error("Analysis failed:", err);
       const currentPid = localStorage.getItem('currentProjectId') || '';
       if (currentPid === projectId && run === analysisRun.current) {
         if (err instanceof FreeAiError && ai?.kind === 'cloudflare') ai.onBlocked(err.status);
-        setError(err.message || "Errore sconosciuto durante l'analisi.");
+        const message = err instanceof Error && err.message ? err.message : "Errore sconosciuto durante l'analisi.";
+        setError(message);
         setImportState('error');
-        addLog(`[CRITICAL] ${err.message}`);
+        addLog(`[CRITICAL] ${message}`);
       }
     } finally {
       if (run === analysisRun.current) analysisBusy.current = false;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { confirmDialog } from '../services/dialogs';
 import { Button } from './Button';
 import { useTranslation } from '../services/i18n';
 import { db } from '../services/store';
@@ -29,7 +30,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!window.confirm('Il ripristino sostituisce TUTTI i progetti attuali con quelli del backup. Continuare?')) return;
+    if (!await confirmDialog({ title: 'Ripristinare il backup?', message: 'Il ripristino sostituisce TUTTI i progetti presenti su questo dispositivo con quelli del backup.', confirmText: 'Ripristina', danger: true })) return;
     try {
       db.importBackup(await file.text());
       window.location.reload();

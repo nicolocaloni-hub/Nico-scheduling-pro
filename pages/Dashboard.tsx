@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { db } from '../services/store';
+import { db, readState } from '../services/store';
 import { Settings, Plus, FileUp, ArrowRight, UserRound } from 'lucide-react';
 import { Project, ProductionType, Scene, ProductionElement, ElementCategory } from '../types';
 import { localISODate } from '../lib/date';
@@ -12,6 +12,7 @@ import { SettingsModal } from '../components/SettingsModal';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 import { useTranslation } from '../services/i18n';
 import { useAnalysis } from '../contexts/AnalysisContext';
+import { showError } from '../services/dialogs';
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -30,21 +31,18 @@ export const Dashboard: React.FC = () => {
   }, []);
 
   const loadProjects = async () => {
-    const data = await db.getProjects();
-    const [sc, els] = await Promise.all([
-      Promise.all(data.map(p => db.getProjectScenes(p.id))),
-      Promise.all(data.map(p => db.getElements(p.id))),
-    ]);
-    setScenesBy(Object.fromEntries(data.map((p, i) => [p.id, sc[i]])));
-    setElementsBy(Object.fromEntries(data.map((p, i) => [p.id, els[i]])));
-    setProjects(data);
+    // One read of the local DB for every card (was 2 per project + 1).
+    const state = readState();
+    setScenesBy(Object.fromEntries(state.projects.map(p => [p.id, state.scenes[p.id] || []])));
+    setElementsBy(Object.fromEntries(state.projects.map(p => [p.id, state.elements[p.id] || []])));
+    setProjects(state.projects);
     setLoading(false);
   };
 
   const handleCreate = async (name: string, type: ProductionType) => {
     const project = await db.createProject(name, type);
     // A script analysed before any project existed belongs to the first project created afterwards.
-    if (analysis.importState === 'done' && analysis.previewData && !analysis.projectId) {
+    if (analysis.importState === 'done' && analysis.previewData && analysis.summary && !analysis.projectId) {
       try {
         await analysis.saveResultsToDb(analysis.previewData, project.id, analysis.selectedFile?.name || 'Sceneggiatura Salvata',
           { summary: analysis.summary, modelUsed: analysis.modelUsed });
@@ -52,7 +50,7 @@ export const Dashboard: React.FC = () => {
       } catch (err) {
         await db.deleteProject(project.id);
         setShowNewModal(false);
-        alert(err instanceof Error ? err.message : 'Salvataggio non riuscito. Riprova.');
+        void showError(err instanceof Error ? err.message : 'Salvataggio non riuscito. Riprova.');
         return;
       }
     }

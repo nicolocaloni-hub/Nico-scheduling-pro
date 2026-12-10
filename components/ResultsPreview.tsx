@@ -1,19 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
-interface SummaryData {
-  sceneCount: number;
-  locationCount: number;
-  castCount: number;
-  propsCount: number;
-}
-
-interface PreviewData {
-  scenes: any[];
-  elements: any[];
-  sceneElements?: Record<string, string[]>;
-  warnings?: string[];
-}
+import type { AnalysisData, AnalysisSummary } from '../services/screenplayParser';
+type SummaryData = AnalysisSummary;
+type PreviewData = AnalysisData;
 
 interface ResultsPreviewProps {
   summary: SummaryData;

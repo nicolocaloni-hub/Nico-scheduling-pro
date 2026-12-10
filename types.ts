@@ -265,3 +265,12 @@ export interface ODGData {
   animaliNotes?: string;
   productionLogo?: string;
 }
+
+/** Autosaved state of the manual stripboard wizard. */
+export interface ManualPdlDraft {
+  scenes: Scene[];
+  currentScene: {
+    sceneNumber: string; intExt: IntExt; setName: string; locationName: string; dayNight: DayNight;
+    pages: string; synopsis: string; selectedCast: string[]; selectedProps: string[]; step: number;
+  };
+}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from './Button';
 import { db } from '../services/store';
 import { dayTimesLabel } from '../lib/strips';
+import { showError } from '../services/dialogs';
 import { Stripboard, Scene, ProductionElement, ElementCategory } from '../types';
 import { SceneEditorModal } from './SceneEditorModal';
 import jsPDF from 'jspdf';
@@ -48,7 +49,7 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
       });
 
       if (targetScenes.length === 0) {
-        alert("Nessuna scena trovata per il giorno selezionato.");
+        void showError("Nessuna scena trovata per il giorno selezionato.", "Spoglio vuoto");
         setIsGenerating(false);
         return;
       }
@@ -209,7 +210,7 @@ export const BreakdownModal: React.FC<BreakdownModalProps> = ({ board, scenes, e
       doc.save(`Spoglio_${projectName || 'Progetto'}.pdf`);
     } catch (error) {
       console.error("Error generating breakdown:", error);
-      alert("Errore durante la generazione dello spoglio.");
+      void showError("Non è stato possibile generare il PDF dello spoglio. Riprova.");
     } finally {
       setIsGenerating(false);
     }
