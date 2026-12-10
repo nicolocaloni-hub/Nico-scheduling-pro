@@ -1,11 +1,11 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../services/store';
 import { Project, Scene, ODGData, ODGSceneEntry, ODGCallEntry, ElementCategory, ProductionElement } from '../types';
 import { 
-  Plus, Trash2, ChevronUp, ChevronDown, Save, Share, FileText, 
-  Calendar as CalendarIcon, Clock, MapPin, Users, Info, ChevronLeft,
-  CheckCircle2, Circle, Clapperboard, RefreshCw, Download, Printer
+  Plus, Trash2, ChevronUp, ChevronDown, Save, FileText,
+  MapPin, Users, Info, ChevronLeft,
+  CheckCircle2, Circle, Clapperboard, RefreshCw, Download
 } from 'lucide-react';
 import { Button } from '../components/Button';
 import { ODGPrintTemplate } from '../components/ODGPrintTemplate';
@@ -33,7 +33,6 @@ export const ODGPage: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<string>(localISODate());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [showExportModal, setShowExportModal] = useState(false);
   const [showCrewModal, setShowCrewModal] = useState(false);
   const [selectedDepartment, setSelectedDepartment] = useState<string | null>(null);
   const [isImportingCrew, setIsImportingCrew] = useState(false);
@@ -162,15 +161,6 @@ export const ODGPage: React.FC = () => {
           }
         });
       });
-
-      const initialCastCalls: ODGCallEntry[] = Array.from(castMap.values()).map(el => ({
-        id: crypto.randomUUID(),
-        role: el.name, // Character name from breakdown
-        name: '', // Actor name to be filled by user
-        callTime: '08:00',
-        readyTime: '',
-        notes: ''
-      }));
 
       setOdgData({
         id: crypto.randomUUID(),

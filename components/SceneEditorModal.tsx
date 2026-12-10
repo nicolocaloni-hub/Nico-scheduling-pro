@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Scene, IntExt, DayNight, ProductionElement, ElementCategory } from '../types';
+import React, { useState } from 'react';
+import { Scene, ProductionElement, ElementCategory } from '../types';
 import { Button } from './Button';
 import { useTranslation } from '../services/i18n';
 import { db } from '../services/store';

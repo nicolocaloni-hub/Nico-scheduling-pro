@@ -75,3 +75,16 @@ export const parseDay = (day: string): Date => {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
+
+/** Day times shown in the printed stripboard and breakdown: one default for every print. */
+export const DEFAULT_DAY_TIMES = { startTime: '10:00', endTime: '19:00', pauseStart: '14:00', pauseEnd: '15:00' };
+export const dayTimes = (settings?: Partial<typeof DEFAULT_DAY_TIMES>) => ({
+  startTime: settings?.startTime || DEFAULT_DAY_TIMES.startTime,
+  endTime: settings?.endTime || DEFAULT_DAY_TIMES.endTime,
+  pauseStart: settings?.pauseStart || DEFAULT_DAY_TIMES.pauseStart,
+  pauseEnd: settings?.pauseEnd || DEFAULT_DAY_TIMES.pauseEnd,
+});
+export const dayTimesLabel = (settings?: Partial<typeof DEFAULT_DAY_TIMES>) => {
+  const t = dayTimes(settings);
+  return `${t.startTime} / ${t.endTime} - PAUSA ${t.pauseStart}/${t.pauseEnd}`;
+};

@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Button } from './Button';
 import { db } from '../services/store';
 import { useTranslation } from '../services/i18n';
-import { PrintSetup, DayPrintSettings } from '../types';
+import { DayPrintSettings } from '../types';
+import { DEFAULT_DAY_TIMES, dayTimes } from '../lib/strips';
 import { Clock, Coffee } from 'lucide-react';
 
 interface PrintSetupModalProps {
@@ -50,7 +51,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
     setDaySettings(prev => ({
       ...prev,
       [day]: {
-        ...(prev[day] || { startTime: '10:00', endTime: '19:00', pauseStart: '14:00', pauseEnd: '15:00' }),
+        ...(prev[day] || DEFAULT_DAY_TIMES),
         [field]: value
       }
     }));
@@ -113,7 +114,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
                         </label>
                         <input 
                           type="time"
-                          value={daySettings[day]?.startTime || '10:00'}
+                          value={dayTimes(daySettings[day]).startTime}
                           onChange={e => updateDaySetting(day, 'startTime', e.target.value)}
                           className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2 text-xs text-gray-900 dark:text-white"
                         />
@@ -124,7 +125,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
                         </label>
                         <input 
                           type="time"
-                          value={daySettings[day]?.endTime || '19:00'}
+                          value={dayTimes(daySettings[day]).endTime}
                           onChange={e => updateDaySetting(day, 'endTime', e.target.value)}
                           className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2 text-xs text-gray-900 dark:text-white"
                         />
@@ -135,7 +136,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
                         </label>
                         <input 
                           type="time"
-                          value={daySettings[day]?.pauseStart || '14:00'}
+                          value={dayTimes(daySettings[day]).pauseStart}
                           onChange={e => updateDaySetting(day, 'pauseStart', e.target.value)}
                           className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2 text-xs text-gray-900 dark:text-white"
                         />
@@ -146,7 +147,7 @@ export const PrintSetupModal: React.FC<PrintSetupModalProps> = ({ projectId, ava
                         </label>
                         <input 
                           type="time"
-                          value={daySettings[day]?.pauseEnd || '15:00'}
+                          value={dayTimes(daySettings[day]).pauseEnd}
                           onChange={e => updateDaySetting(day, 'pauseEnd', e.target.value)}
                           className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2 text-xs text-gray-900 dark:text-white"
                         />

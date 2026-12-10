@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, Printer, Rows3, Columns3, CalendarPlus, ListChecks, Users, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Stripboard, Scene, Strip, ElementCategory, ProductionElement, PrintSetup } from '../types';
+import { Stripboard, Scene, Strip, ElementCategory, ProductionElement } from '../types';
 import { db } from '../services/store';
 import { SceneEditorModal } from './SceneEditorModal';
 import { PrintSetupModal } from './PrintSetupModal';
@@ -12,7 +12,7 @@ import { useLongPress } from '../hooks/useLongPress';
 import { AddDayModal } from './AddDayModal';
 import { BreakdownModal } from './BreakdownModal';
 import { DragDropContext, DropResult } from '@hello-pangea/dnd';
-import { stripTone, TONE_PDF, formatEighths, collectShootDays, parseDay } from '../lib/strips';
+import { stripTone, TONE_PDF, formatEighths, collectShootDays, parseDay, dayTimesLabel } from '../lib/strips';
 import { buildDood, doodConflicts } from '../lib/dood';
 import { scheduleCsv, downloadText } from '../lib/reports';
 import { ListView, DaysView, StripLegend, StripView, totalEighths } from './StripboardViews';
@@ -166,14 +166,8 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
         // Extra Banners (Time/Pause)
         if (setup?.includeExtraBanners) {
           const dayKey = s.shootDay || '';
-          const daySetting = setup.daySettings?.[dayKey];
-          const startTime = daySetting?.startTime || '10:00';
-          const endTime = daySetting?.endTime || '19:00';
-          const pauseStart = daySetting?.pauseStart || '14:00';
-          const pauseEnd = daySetting?.pauseEnd || '15:00';
-
           rows.push([{ 
-            content: `${startTime} / ${endTime} - PAUSA ${pauseStart}/${pauseEnd}`, 
+            content: dayTimesLabel(setup.daySettings?.[dayKey]), 
             colSpan: 6, 
             styles: { fillColor: [240, 240, 240], fontStyle: 'italic', halign: 'center', fontSize: 10 } 
           }]);

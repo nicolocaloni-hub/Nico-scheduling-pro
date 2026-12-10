@@ -1,5 +1,6 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { onLocalChange, readState, writeState } from './store';
+import { setAccessToken, setCloud } from './cloudState';
 import { applyPull, planPush, recordPush, removeProject, type CloudRow, type SyncMeta } from '../lib/cloudSync';
 
 /**
@@ -18,15 +19,9 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 const TABLE = 'scheduling_projects';
 const META_KEY = 'nsp_cloud_meta_v1';
 
-export type SyncStatus = 'guest' | 'syncing' | 'synced' | 'error';
-export interface CloudState { status: SyncStatus; email: string | null; error: string | null }
-let cloud: CloudState = { status: 'guest', email: null, error: null };
+export { getCloud, subscribeCloud, type CloudState } from './cloudState';
 let session: Session | null = null;
-const listeners = new Set<(state: CloudState) => void>();
-const setCloud = (next: Partial<CloudState>) => { cloud = { ...cloud, ...next }; listeners.forEach(l => l(cloud)); };
-export const getCloud = () => cloud;
-export const subscribeCloud = (listener: (state: CloudState) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-export const getAccessToken = () => session?.access_token || '';
+const useSession = (next: Session | null) => { session = next; setAccessToken(next?.access_token || ''); };
 
 const errorText = (error: unknown) => {
   const message = (error as Error)?.message || String(error);
@@ -103,7 +98,7 @@ if (typeof window !== 'undefined') {
 }
 
 async function syncAfterLogin(current: Session) {
-  session = current;
+  useSession(current);
   setCloud({ email: current.user.email || null, status: 'syncing', error: null });
   try { await pull(current.user.id); } catch (error) { setCloud({ status: 'error', error: errorText(error) }); return; }
   // Guest work done on this device is uploaded to the account.
@@ -117,11 +112,13 @@ export async function startCloud(timeoutMs = 6000): Promise<void> {
     if (data.session && !data.session.user.is_anonymous) await syncAfterLogin(data.session);
   })().catch(() => {});
   await Promise.race([work, new Promise(resolve => setTimeout(resolve, timeoutMs))]);
-  supabase.auth.onAuthStateChange((event, next) => {
-    if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') session = next;
-    if (event === 'SIGNED_OUT') { session = null; setCloud({ status: 'guest', email: null, error: null }); }
-  });
 }
+
+// Registered on load: also covers a sign-in from the Account page when startCloud never ran.
+supabase.auth.onAuthStateChange((event, next) => {
+  if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') useSession(next);
+  if (event === 'SIGNED_OUT') { useSession(null); setCloud({ status: 'guest', email: null, error: null }); }
+});
 
 const authError = (message: string) => {
   if (/invalid login credentials/i.test(message)) return 'Email o password non corretti.';

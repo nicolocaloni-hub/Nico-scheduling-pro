@@ -10,15 +10,18 @@ if (!rootElement) {
 
 const root = ReactDOM.createRoot(rootElement);
 async function boot() {
-  const cloud = await import('./services/cloud');
+  const params = new URLSearchParams(window.location.search);
+  // Guests never download the account code: only a saved session or an email link needs it.
+  const needsCloud = !!localStorage.getItem('smartset-auth') || params.has('sb_recovery') || params.has('sb_confirmed');
+  const cloud = needsCloud ? await import('./services/cloud') : null;
   // Both a password-reset link and OpenRouter come back with ?code=: handle them before the router reads the URL.
-  const recovered = await cloud.completePasswordRecovery().catch(() => false);
+  const recovered = cloud ? await cloud.completePasswordRecovery().catch(() => false) : false;
   if (!recovered) {
     const result = await import('./services/openRouter').then(m => m.completeOpenRouterConnect()).catch(() => 'failed' as const);
     if (result !== 'none') sessionStorage.setItem('nsp_openrouter_result', result);
   }
   // Signed-in users: download projects saved from other devices before the first screen.
-  await cloud.startCloud();
+  await cloud?.startCloud();
 }
 boot().catch(() => {}).finally(() => {
   root.render(
