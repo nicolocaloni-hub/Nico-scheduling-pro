@@ -1,5 +1,5 @@
 import { EXTRACTION_PROMPT, FREE_MODEL, MAX_CHUNK_CHARS, MAX_DAILY_CALLS,
-  MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, nextUtcDay, validateChunkResult } from '../services/freeAiContract.ts';
+  MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, extractJson, nextUtcDay, validateChunkResult } from '../services/freeAiContract.ts';
 
 // Structural interfaces keep the site's TypeScript build independent of Wrangler.
 interface Storage {
@@ -170,9 +170,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     const choice = result?.choices?.[0];
     if (choice?.finish_reason === 'length') throw new Error('INVALID_AI_OUTPUT');
     const output = choice?.message?.content ?? result?.response;
-    const parsed = typeof output === 'string' ? JSON.parse(output) : output;
+    const parsed = typeof output === 'string' ? extractJson(output) : output;
     return reply({ result: validateChunkResult(parsed, body.text), model: FREE_MODEL });
   } catch (error) {
+    // Only the error kind is logged, never the screenplay text.
+    console.error('analyze failed', String((error as Error)?.message || error).slice(0, 300));
     if (isFreeQuotaError(error)) {
       await ledger('/block', { resetAt });
       return fail('QUOTA_EXHAUSTED', 'Quota AI gratuita esaurita. L’analisi si sbloccherà al rinnovo. Nessun addebito o passaggio a modelli a pagamento.', 429, resetAt);
