@@ -1,4 +1,5 @@
-import { EXTRACTION_PROMPT, MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA } from './freeAiContract.ts';
+import { EXTRACTION_PROMPT, MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, extractJson } from './freeAiContract.ts';
+export { extractJson };
 
 /**
  * "Connetti OpenRouter": the user signs in on OpenRouter (OAuth PKCE) and the app receives an API key
@@ -60,15 +61,6 @@ export async function completeOpenRouterConnect(): Promise<'connected' | 'failed
   } catch {
     return 'failed';
   }
-}
-
-/** Some free models wrap JSON in code fences or prepend reasoning: keep only the JSON object. */
-export function extractJson(content: string): unknown {
-  const cleaned = content.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/g, '').trim();
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('INVALID_AI_OUTPUT');
-  return JSON.parse(cleaned.slice(start, end + 1));
 }
 
 export async function analyzeWithOpenRouter(key: string, text: string, signal: AbortSignal): Promise<unknown> {

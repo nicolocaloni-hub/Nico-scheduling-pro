@@ -12,5 +12,5 @@
     "ALLOWED_ORIGINS": "https://schedulingpro.smart-set.it,https://nico-scheduling-pro.vercel.app",
     "TURNSTILE_SITE_KEY": ""
   },
-  "observability": { "enabled": false }
+  "observability": { "enabled": true }
 }

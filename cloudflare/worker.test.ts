@@ -133,8 +133,9 @@ test('provider quota 3036 blocks globally; transient capacity and invalid JSON d
 });
 
 test('model output is strictly validated and unsupported evidence cannot add invented props', () => {
-  assert.throws(() => validateChunkResult({ synopsis: 'x', elements: [{ name: 'x', category: 'invented', evidence: 'xxx' }] }, sample));
-  assert.throws(() => validateChunkResult({ synopsis: 'x'.repeat(801), elements: [] }, sample));
+  assert.deepEqual(validateChunkResult({ synopsis: 'x', elements: [{ name: 'x', category: 'invented', evidence: 'xxx' }, ...output.elements] }, sample).elements.length, 1);
+  assert.equal(validateChunkResult({ synopsis: 'x'.repeat(801), elements: [] }, sample).synopsis.length, 800);
+  assert.throws(() => validateChunkResult({ elements: [] }, sample));
   assert.deepEqual(validateChunkResult(output, 'Empty scene').elements, []);
   assert.equal(validateChunkResult(output, sample).elements.length, 1);
 });
