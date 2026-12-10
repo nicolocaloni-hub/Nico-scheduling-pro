@@ -12,6 +12,7 @@ import { CreateProjectModal } from '../components/CreateProjectModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 import { useTranslation } from '../services/i18n';
+import { useAnalysis } from '../contexts/AnalysisContext';
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -23,6 +24,7 @@ export const Dashboard: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
   const { t } = useTranslation();
+  const analysis = useAnalysis();
 
   useEffect(() => {
     loadProjects();
@@ -41,7 +43,20 @@ export const Dashboard: React.FC = () => {
   };
 
   const handleCreate = async (name: string, type: ProductionType) => {
-    await db.createProject(name, type);
+    const project = await db.createProject(name, type);
+    // A script analysed before any project existed belongs to the first project created afterwards.
+    if (analysis.importState === 'done' && analysis.previewData && !analysis.projectId) {
+      try {
+        await analysis.saveResultsToDb(analysis.previewData, project.id, analysis.selectedFile?.name || 'Sceneggiatura Salvata',
+          { summary: analysis.summary, modelUsed: analysis.modelUsed });
+        localStorage.setItem('currentProjectId', project.id);
+      } catch (err) {
+        await db.deleteProject(project.id);
+        setShowNewModal(false);
+        alert(err instanceof Error ? err.message : 'Salvataggio non riuscito. Riprova.');
+        return;
+      }
+    }
     setShowNewModal(false);
     loadProjects();
   };
