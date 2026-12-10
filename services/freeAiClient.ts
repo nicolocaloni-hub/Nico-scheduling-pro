@@ -75,7 +75,7 @@ export function makeAiChunks(scenes: { scriptText: string }[]): AiChunk[] {
   return chunks;
 }
 export function mergeAiResults(local: LocalResult, chunks: AiChunk[], results: AiChunkResult[],
-  modelUsed = 'Cloudflare AI gratuita · Qwen3 + parser locale'): LocalResult {
+  modelUsed = 'Cloudflare AI gratuita · Llama 3.3 + parser locale'): LocalResult {
   if (chunks.length !== results.length) throw new Error('Analisi AI incompleta: il progetto non è stato modificato.');
   const result: LocalResult = structuredClone(local);
   const elements = new Map(result.data.elements.map(e => [e.name.toLocaleLowerCase('it'), e]));

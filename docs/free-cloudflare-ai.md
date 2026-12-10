@@ -26,7 +26,7 @@ bloccare il servizio prima della quota AI. In caso di errore il sistema non usa 
 - L'utente sceglie AI gratuita, acconsente a trasmettere il testo e completa Turnstile.
 - Il Worker verifica **server-side** token Turnstile, hostname e azione `screenplay`.
 - Una sessione temporanea, legata alla connessione, permette lo spoglio in parti da massimo 6.000 caratteri.
-- Modello fisso: `@cf/qwen/qwen3-30b-a3b-fp8`; nessun modello o prompt di sistema è selezionabile dal client.
+- Modello fisso: `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (il precedente Qwen3 è stato ritirato da Cloudflare il 2026-11-20); nessun modello o prompt di sistema è selezionabile dal client.
 - Massimo 2.000 token di output per richiesta. JSON validato e categorie ammesse esplicite.
   Gli elementi senza una citazione riscontrabile nel testo non vengono aggiunti. La revisione umana resta necessaria.
 - Un unico Durable Object SQLite coordina tutti i visitatori e tutte le istanze: prenota ogni chiamata
@@ -96,7 +96,7 @@ gratuito adatto, senza attivare automaticamente abbonamenti.
 Riferimenti ufficiali:
 - https://developers.cloudflare.com/workers-ai/platform/pricing/
 - https://developers.cloudflare.com/workers-ai/platform/errors/
-- https://developers.cloudflare.com/workers-ai/models/qwen3-30b-a3b-fp8/
+- https://developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/
 - https://developers.cloudflare.com/durable-objects/platform/pricing/
 - https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
 - https://vercel.com/docs/plans/hobby
