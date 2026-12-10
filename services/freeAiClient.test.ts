@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeAiChunks, mergeAiResults, enrichWithFreeAi, FreeAiError } from './freeAiClient.ts';
+import { makeAiChunks, makeBatches, mergeAiResults, enrichWithAnalyzer, enrichWithFreeAi, FreeAiError } from './freeAiClient.ts';
 import { parseScreenplayLines } from './screenplayParser.ts';
 
 const source = () => parseScreenplayLines(['1 INT. CUCINA - GIORNO', 'MARCO (30) prende un orologio rosso.', '2 EST. STRADA - NOTTE', 'Una radio gracchia.'].map((text, i) => ({ text, x: 50, top: 100 + i * 40, page: 1, height: 12, pageHeight: 800 })));
@@ -26,18 +26,19 @@ test('AI merge preserves source/scene numbers/eighths, links props, rejects part
   assert.throws(() => mergeAiResults(local, chunks, []));
 });
 
-test('quota interruption preserves original result and resumes only unfinished chunks in same tab', async t => {
+test('quota stop keeps the project untouched; resume sends only missing parts, batched; cached parts cost nothing', async t => {
   const storage = new Map<string, string>();
-  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
-    getItem: (key: string) => storage.get(key) || null, setItem: (key: string, value: string) => storage.set(key, value),
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
   } });
-  t.after(() => { delete (globalThis as any).sessionStorage; });
-  const requested: string[] = []; let block = true;
+  t.after(() => { delete (globalThis as any).localStorage; });
+  const requests: string[][] = []; let block = true;
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (url.endsWith('/session')) return Response.json({ token: 'fake-session' });
-    const { text } = JSON.parse(init.body as string); requested.push(text);
-    if (block && requested.length === 2) return Response.json({ code: 'QUOTA_EXHAUSTED', message: 'Quota gratuita esaurita', retryAt: Date.now() + 10000 }, { status: 429 });
-    return Response.json({ result: output(text) });
+    const { texts } = JSON.parse(init.body as string); requests.push(texts);
+    if (block) return Response.json({ code: 'QUOTA_EXHAUSTED', message: 'Quota gratuita esaurita', retryAt: Date.now() + 10000 }, { status: 429 });
+    return Response.json({ results: texts.map(output) });
   });
   const local = source(); const before = structuredClone(local);
   const options = { workerUrl: 'https://test.workers.dev', turnstileToken: 'test', signal: new AbortController().signal, onProgress: () => {} };
@@ -45,8 +46,23 @@ test('quota interruption preserves original result and resumes only unfinished c
   assert.deepEqual(local, before);
   block = false;
   const result = await enrichWithFreeAi(local, options);
-  assert.equal(requested.length, 3); assert.equal(requested[1], requested[2]);
-  assert.equal(result.data.scenes.length, 2);
+  assert.equal(requests.length, 2); assert.equal(requests[1].length, 2);   // both scenes in one request
+  assert.ok(result.data.sceneElements['2'].includes('Radio'));
   await enrichWithFreeAi(local, options);
-  assert.equal(requested.length, 3); // Completed analysis can be reused without new inference.
+  assert.equal(requests.length, 2);   // already analysed: no new request
+});
+
+test('batches respect part and size limits; a truncated answer is retried in halves', async t => {
+  const chunks = Array.from({ length: 8 }, (_, i) => ({ sceneIndex: i, text: 'x'.repeat(i === 7 ? 8500 : 1000) }));
+  assert.deepEqual(makeBatches(chunks.map((_, i) => i), chunks), [[0, 1, 2, 3, 4, 5], [6], [7]]);
+  const storage = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) } });
+  t.after(() => { delete (globalThis as any).localStorage; });
+  const sizes: number[] = [];
+  const result = await enrichWithAnalyzer(source(), { signal: new AbortController().signal, onProgress: () => {}, label: 'test',
+    analyze: async texts => { sizes.push(texts.length); if (texts.length > 1) throw new Error('TOO_LONG');
+      return { parts: texts.map((text, i) => ({ part: i + 1, ...output(text) })) }; } });
+  assert.deepEqual(sizes, [2, 1, 1]);
+  assert.ok(result.data.sceneElements['1'].includes('Orologio rosso'));
 });

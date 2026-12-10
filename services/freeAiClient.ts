@@ -1,4 +1,4 @@
-import { MAX_CHUNK_CHARS, validateChunkResult, type AiChunkResult, type FreeAiStatus } from './freeAiContract.ts';
+import { BATCH_MAX_CHARS, BATCH_MAX_ITEMS, MAX_CHUNK_CHARS, PROMPT_VERSION, validateBatchResult, validateChunkResult, type AiChunkResult, type FreeAiStatus } from './freeAiContract.ts';
 import { ElementCategory } from '../types.ts';
 import type { parseScreenplayLines } from './screenplayParser.ts';
 
@@ -107,39 +107,96 @@ export function mergeAiResults(local: LocalResult, chunks: AiChunk[], results: A
   return result;
 }
 
-const CHECKPOINT_KEY = 'smartset_free_ai_checkpoint_v1';
+const CACHE_KEY = 'nsp_ai_cache_v1';
+const CACHE_MAX_CHARS = 1_500_000;
 async function digest(value: string): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), b => b.toString(16).padStart(2, '0')).join('');
 }
-/** Provider-independent loop: one call per chunk, resumable in this tab, project written only when all parts succeed. */
+
+/**
+ * Answers already paid for, by text: a quota stop resumes where it ended (even another day) and a
+ * revised script only sends new or changed scenes. Local to this browser, like the projects.
+ */
+type AiCache = { entries: Record<string, AiChunkResult>; order: string[] };
+function readCache(): AiCache {
+  try {
+    const cache = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (cache && typeof cache.entries === 'object' && Array.isArray(cache.order)) return cache;
+  } catch { /* unreadable cache: start empty */ }
+  return { entries: {}, order: [] };
+}
+function writeCache(cache: AiCache) {
+  let text = JSON.stringify(cache);
+  while (text.length > CACHE_MAX_CHARS && cache.order.length) {   // drop the oldest answers first
+    delete cache.entries[cache.order.shift()!];
+    text = JSON.stringify(cache);
+  }
+  try { localStorage.setItem(CACHE_KEY, text); } catch { /* full storage: the analysis still works, only without memory */ }
+}
+export const clearAiCache = () => { try { localStorage.removeItem(CACHE_KEY); } catch { /* nothing stored */ } };
+
+/** Consecutive parts packed into requests of at most BATCH_MAX_ITEMS parts and BATCH_MAX_CHARS characters. */
+export function makeBatches(indexes: number[], chunks: AiChunk[]): number[][] {
+  const batches: number[][] = [];
+  let current: number[] = []; let size = 0;
+  for (const i of indexes) {
+    const length = chunks[i].text.length;
+    if (current.length && (current.length >= BATCH_MAX_ITEMS || size + length > BATCH_MAX_CHARS)) { batches.push(current); current = []; size = 0; }
+    current.push(i); size += length;
+  }
+  if (current.length) batches.push(current);
+  return batches;
+}
+
+const isTooLong = (error: unknown) => (error instanceof FreeAiError && error.status.code === 'TOO_LONG') || (error as Error)?.message === 'TOO_LONG';
+
+/** Provider-independent loop: cached parts are free, the rest go in batches; the project is written only when all parts are done. */
 export async function enrichWithAnalyzer(local: LocalResult, options: {
-  analyze: (text: string, signal: AbortSignal) => Promise<unknown>;
+  analyze: (texts: string[], known: string[], signal: AbortSignal) => Promise<unknown>;
   signal: AbortSignal; onProgress: (message: string) => void; label: string; modelUsed?: string;
 }): Promise<LocalResult> {
   const chunks = makeAiChunks(local.data.scenes);
-  const id = await digest(JSON.stringify(chunks));
-  let completed: AiChunkResult[] = [];
-  try {
-    const cache = JSON.parse(sessionStorage.getItem(CHECKPOINT_KEY) || 'null');
-    if (cache?.id === id && Array.isArray(cache.completed) && cache.completed.length <= chunks.length) {
-      completed = cache.completed.map((value: unknown, i: number) => validateChunkResult(value, chunks[i].text));
+  const keys = await Promise.all(chunks.map(c => digest(`${PROMPT_VERSION}\n${c.text}`)));
+  const cache = readCache();
+  const results: (AiChunkResult | undefined)[] = keys.map((key, i) => {
+    try { return cache.entries[key] ? validateChunkResult(cache.entries[key], chunks[i].text) : undefined; } catch { return undefined; }
+  });
+  const pending = chunks.map((_, i) => i).filter(i => !results[i]);
+  const batches = makeBatches(pending, chunks);
+  const reused = chunks.length - pending.length;
+  options.onProgress(`${options.label}: ${batches.length} ${batches.length === 1 ? 'richiesta' : 'richieste'} AI per ${pending.length} parti`
+    + (reused ? ` (${reused} già analizzate in precedenza, senza costi).` : '.'));
+  // Characters the local parser already found: the AI need not list them again (shorter, cheaper answers).
+  const castNames = new Set(local.data.elements.filter(e => e.category === ElementCategory.Cast).map(e => e.name.toLocaleLowerCase('it')));
+  const knownFor = (batch: number[]) => [...new Set(batch.flatMap(i => {
+    const scene = local.data.scenes[chunks[i].sceneIndex];
+    return (local.data.sceneElements[scene.sceneNumber] || []).filter(name => castNames.has(name.toLocaleLowerCase('it')));
+  }))];
+  const run = async (batch: number[]): Promise<void> => {
+    options.signal.throwIfAborted();
+    let raw: unknown;
+    try { raw = await options.analyze(batch.map(i => chunks[i].text), knownFor(batch), options.signal); }
+    catch (error) {
+      if (!isTooLong(error) || batch.length < 2) throw error;
+      const half = Math.ceil(batch.length / 2);   // answer did not fit: retry in two smaller requests
+      await run(batch.slice(0, half)); return run(batch.slice(half));
     }
-  } catch { completed = []; }
-  if (completed.length) options.onProgress(`Ripresa AI: ${completed.length} parti già completate in questa scheda.`);
-  for (let i = completed.length; i < chunks.length; i++) {
     options.signal.throwIfAborted();
-    options.onProgress(`${options.label}: parte ${i + 1} di ${chunks.length}.`);
-    const raw = await options.analyze(chunks[i].text, options.signal);
-    options.signal.throwIfAborted();
-    completed.push(validateChunkResult(raw, chunks[i].text));
-    try {
-      const value = JSON.stringify({ id, completed });
-      if (value.length > 2_000_000) throw new Error('CHECKPOINT_TOO_LARGE');
-      sessionStorage.setItem(CHECKPOINT_KEY, value);
-    } catch { options.onProgress('Spazio locale insufficiente per conservare la ripresa AI. Non chiudere questa scheda.'); }
+    validateBatchResult(raw, batch.map(i => chunks[i].text)).forEach((result, j) => {
+      const i = batch[j];
+      results[i] = result;
+      if (!result.synopsis && !result.elements.length) return;   // an empty answer is retried next time, not remembered
+      if (!cache.entries[keys[i]]) cache.order.push(keys[i]);
+      cache.entries[keys[i]] = result;
+    });
+    writeCache(cache);
+  };
+  for (let b = 0; b < batches.length; b++) {
+    options.onProgress(`${options.label}: richiesta ${b + 1} di ${batches.length}.`);
+    await run(batches[b]);
   }
   options.signal.throwIfAborted();
-  return mergeAiResults(local, chunks, completed, options.modelUsed);
+  return mergeAiResults(local, chunks, results as AiChunkResult[], options.modelUsed);
 }
 
 export async function enrichWithFreeAi(local: LocalResult, options: {
@@ -148,15 +205,16 @@ export async function enrichWithFreeAi(local: LocalResult, options: {
   let token = '';
   return enrichWithAnalyzer(local, {
     signal: options.signal, onProgress: options.onProgress,
-    label: 'AI gratuita (quota condivisa fra tutti gli utenti)',
-    analyze: async (text, signal) => {
+    label: 'AI gratuita',
+    analyze: async (texts, known, signal) => {
       // The Turnstile-backed session is opened only when a part actually needs the AI.
       if (!token) {
         const session = await requestJson(options.workerUrl, '/session', { turnstileToken: options.turnstileToken, ...(options.accessToken ? { accessToken: options.accessToken } : {}) }, signal);
         if (typeof session.token !== 'string') throw new Error('Sessione AI non valida.');
         token = session.token;
       }
-      return (await requestJson(options.workerUrl, '/analyze', { token, text }, signal)).result;
+      return { parts: (await requestJson(options.workerUrl, '/analyze', { token, texts, known }, signal)).results
+        ?.map((r: AiChunkResult, i: number) => ({ part: i + 1, ...r })) };
     },
   });
 }

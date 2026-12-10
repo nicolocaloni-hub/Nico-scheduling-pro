@@ -1,4 +1,4 @@
-import { EXTRACTION_PROMPT, MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, extractJson } from './freeAiContract.ts';
+import { EXTRACTION_PROMPT, MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, buildBatchMessage, extractJson } from './freeAiContract.ts';
 export { extractJson };
 
 /**
@@ -63,7 +63,7 @@ export async function completeOpenRouterConnect(): Promise<'connected' | 'failed
   }
 }
 
-export async function analyzeWithOpenRouter(key: string, text: string, signal: AbortSignal): Promise<unknown> {
+export async function analyzeWithOpenRouter(key: string, texts: string[], known: string[], signal: AbortSignal): Promise<unknown> {
   const response = await fetch(CHAT_URL, {
     method: 'POST', credentials: 'omit',
     signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
@@ -75,7 +75,7 @@ export async function analyzeWithOpenRouter(key: string, text: string, signal: A
     },
     body: JSON.stringify({
       model: OPENROUTER_MODEL,
-      messages: [{ role: 'system', content: EXTRACTION_PROMPT }, { role: 'user', content: text }],
+      messages: [{ role: 'system', content: EXTRACTION_PROMPT }, { role: 'user', content: buildBatchMessage(texts, known) }],
       max_tokens: MAX_OUTPUT_TOKENS, temperature: 0,
       response_format: { type: 'json_schema', json_schema: { name: 'spoglio', strict: true, schema: OUTPUT_SCHEMA } },
     }),
@@ -85,13 +85,14 @@ export async function analyzeWithOpenRouter(key: string, text: string, signal: A
     throw new Error('Il collegamento a OpenRouter non è più valido: ricollegati e riprendi. I dati del progetto non sono stati modificati.');
   }
   if (response.status === 429) {
-    throw new Error('Limite dei modelli gratuiti OpenRouter raggiunto per oggi. Riprendi più tardi: le parti già analizzate restano in questa scheda.');
+    throw new Error('Limite dei modelli gratuiti OpenRouter raggiunto per oggi. Riprendi più tardi: le parti già analizzate restano salvate.');
   }
   if (!response.ok) throw new Error('OpenRouter non disponibile in questo momento. Riprova tra poco: i dati del progetto non sono stati modificati.');
   const data = await response.json();
   const choice = data?.choices?.[0];
-  if (choice?.finish_reason === 'length' || typeof choice?.message?.content !== 'string') {
-    throw new Error('Risposta di OpenRouter incompleta. Riprova: le parti già analizzate restano in questa scheda.');
+  if (choice?.finish_reason === 'length') throw new Error('TOO_LONG');   // the loop retries in smaller requests
+  if (typeof choice?.message?.content !== 'string') {
+    throw new Error('Risposta di OpenRouter incompleta. Riprova: le parti già analizzate restano salvate.');
   }
   try {
     return extractJson(choice.message.content);

@@ -188,7 +188,7 @@ export const AnalysisProvider: React.FC<{ children: ReactNode }> = ({ children }
       } else if (ai?.kind === 'openrouter') {
         result = await enrichWithAnalyzer(result, { signal: controller.signal, onProgress,
           label: 'OpenRouter (modelli gratuiti)', modelUsed: 'OpenRouter · modelli gratuiti + parser locale',
-          analyze: (text, signal) => analyzeWithOpenRouter(ai.key, text, signal) });
+          analyze: (texts, known, signal) => analyzeWithOpenRouter(ai.key, texts, known, signal) });
       }
       if (!isCurrent()) return;
 
