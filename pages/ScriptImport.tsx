@@ -13,6 +13,7 @@ import { useAnalysis } from '../contexts/AnalysisContext';
 import { FreeAiPanel } from '../components/FreeAiPanel';
 import { getFreeAiStatus, loadFreeAiUrl, NOT_CONFIGURED } from '../services/freeAiClient';
 import type { FreeAiStatus } from '../services/freeAiContract';
+import { connectOpenRouter, disconnectOpenRouter, getOpenRouterKey } from '../services/openRouter';
 import { FileText, Plus, SquarePen, Upload, ChevronRight } from 'lucide-react';
 
 export const ScriptImport: React.FC = () => {
@@ -36,7 +37,13 @@ export const ScriptImport: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
   const { t } = useTranslation();
-  const [mode, setMode] = useState<'local' | 'ai'>('local');
+  const [openRouterKey, setOpenRouterKey] = useState(getOpenRouterKey);
+  const [openRouterNotice] = useState(() => {
+    const result = sessionStorage.getItem('nsp_openrouter_result');
+    sessionStorage.removeItem('nsp_openrouter_result');
+    return result;
+  });
+  const [mode, setMode] = useState<'local' | 'ai' | 'openrouter'>(() => openRouterNotice === 'connected' ? 'openrouter' : 'local');
   const [workerUrl, setWorkerUrl] = useState('');
   const [aiStatus, setAiStatus] = useState<FreeAiStatus>(NOT_CONFIGURED);
   const [consent, setConsent] = useState(false);
@@ -44,7 +51,9 @@ export const ScriptImport: React.FC = () => {
   const [tokenVersion, setTokenVersion] = useState(0);
   const refreshRun = useRef(0);
   const busy = importState === 'uploading' || importState === 'analyzing';
-  const canAnalyze = !busy && (mode === 'local' || (aiStatus.available && consent && !!turnstileToken));
+  const canAnalyze = !busy && (mode === 'local'
+    || (mode === 'ai' && aiStatus.available && consent && !!turnstileToken)
+    || (mode === 'openrouter' && !!openRouterKey && consent));
   const refreshAi = useCallback(async () => {
     const run = ++refreshRun.current;
     try {
@@ -66,8 +75,8 @@ export const ScriptImport: React.FC = () => {
     document.addEventListener('visibilitychange', onVisible);
     return () => { clearTimeout(timeout); document.removeEventListener('visibilitychange', onVisible); };
   }, [mode, busy, workerUrl, aiStatus, refreshAi]);
-  const changeMode = (next: 'local' | 'ai') => {
-    setMode(next); setError(null); setTurnstileToken('');
+  const changeMode = (next: 'local' | 'ai' | 'openrouter') => {
+    setMode(next); setError(null); setTurnstileToken(''); setConsent(false);
     // Allow comparing local/AI results for the same File without selecting it again.
     // Previously saved projects are never changed until a complete new analysis is ready.
     if (selectedFile instanceof File && importState === 'done') {
@@ -214,9 +223,12 @@ export const ScriptImport: React.FC = () => {
     if (projectId && (await db.getProjectScenes(projectId)).length > 0) {
       if (!window.confirm('Importando questa sceneggiatura sostituirai scene, elementi e piani di lavorazione del progetto corrente. Continuare?')) return;
     }
-    const ai = mode === 'ai' ? { workerUrl, turnstileToken, onBlocked } : undefined;
+    const ai = mode === 'ai' ? { kind: 'cloudflare' as const, workerUrl, turnstileToken, onBlocked }
+      : mode === 'openrouter' ? { kind: 'openrouter' as const, key: openRouterKey } : undefined;
     await startAnalysis(projectId || '', ai);
-    if (ai) {
+    // A revoked key is removed during the analysis: reflect it in the panel.
+    if (mode === 'openrouter') setOpenRouterKey(getOpenRouterKey());
+    if (ai?.kind === 'cloudflare') {
       setTurnstileToken(''); setTokenVersion(value => value + 1);
       // Preserve a quota/cooldown error until its scheduled recheck.
     }
@@ -271,7 +283,10 @@ export const ScriptImport: React.FC = () => {
       {/* 2. Modalità */}
       <FreeAiPanel mode={mode} setMode={changeMode} status={aiStatus} busy={busy}
         consent={consent} setConsent={setConsent} onToken={setTurnstileToken} tokenVersion={tokenVersion}
-        refresh={() => { setTokenVersion(value => value + 1); void refreshAi(); }} />
+        refresh={() => { setTokenVersion(value => value + 1); void refreshAi(); }}
+        openRouter={{ connected: !!openRouterKey, notice: openRouterNotice,
+          connect: () => { void connectOpenRouter(); },
+          disconnect: () => { disconnectOpenRouter(); setOpenRouterKey(''); setConsent(false); } }} />
 
       {/* 3. Avvio */}
       {showAnalyze && (
@@ -286,7 +301,7 @@ export const ScriptImport: React.FC = () => {
           fileName={selectedFile?.name || null}
           model={modelUsed}
           startTime={analysisStartTime}
-          aiMode={mode === 'ai'}
+          aiMode={mode !== 'local'}
         />
       )}
 
@@ -297,7 +312,7 @@ export const ScriptImport: React.FC = () => {
 
       {summary && importState === 'done' && (
         <>
-          <ResultsPreview summary={summary} previewData={previewData} aiEnriched={modelUsed?.startsWith('Cloudflare')} />
+          <ResultsPreview summary={summary} previewData={previewData} aiEnriched={!!modelUsed && /Cloudflare|OpenRouter/.test(modelUsed)} />
           <div className="flex flex-col sm:flex-row gap-2">
             {projectId ? (
               <Button onClick={() => navigate('/stripboard')} className="flex-1 h-12 text-base">{t('go_to_pdl')}</Button>

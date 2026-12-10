@@ -9,8 +9,13 @@ if (!rootElement) {
 }
 
 const root = ReactDOM.createRoot(rootElement);
-root.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+// Coming back from OpenRouter (?code=...): exchange the code before the router reads the URL.
+import('./services/openRouter').then(m => m.completeOpenRouterConnect()).catch(() => 'failed' as const)
+  .then(result => {
+    if (result !== 'none') sessionStorage.setItem('nsp_openrouter_result', result);
+    root.render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>
+    );
+  });

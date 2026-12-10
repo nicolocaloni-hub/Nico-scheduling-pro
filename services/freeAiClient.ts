@@ -74,7 +74,8 @@ export function makeAiChunks(scenes: { scriptText: string }[]): AiChunk[] {
   if (chunks.length > 1000) throw new Error('Copione troppo lungo per l’AI gratuita: dividilo in parti. Puoi usare lo spoglio locale.');
   return chunks;
 }
-export function mergeAiResults(local: LocalResult, chunks: AiChunk[], results: AiChunkResult[]): LocalResult {
+export function mergeAiResults(local: LocalResult, chunks: AiChunk[], results: AiChunkResult[],
+  modelUsed = 'Cloudflare AI gratuita · Qwen3 + parser locale'): LocalResult {
   if (chunks.length !== results.length) throw new Error('Analisi AI incompleta: il progetto non è stato modificato.');
   const result: LocalResult = structuredClone(local);
   const elements = new Map(result.data.elements.map(e => [e.name.toLocaleLowerCase('it'), e]));
@@ -100,8 +101,8 @@ export function mergeAiResults(local: LocalResult, chunks: AiChunk[], results: A
   result.data.elements = [...elements.values()];
   result.summary.castCount = result.data.elements.filter(e => e.category === ElementCategory.Cast).length;
   result.summary.propsCount = result.data.elements.filter(e => e.category === ElementCategory.Props).length;
-  result.data.warnings.push('Elementi e sinossi integrati con AI gratuita: verifica l’anteprima. Struttura, numerazione e ottavi restano quelli del parser locale.');
-  result.modelUsed = 'Cloudflare AI gratuita · Qwen3 + parser locale';
+  result.data.warnings.push('Elementi e sinossi integrati con AI: verifica l’anteprima. Struttura, numerazione e ottavi restano quelli del parser locale.');
+  result.modelUsed = modelUsed;
   return result;
 }
 
@@ -109,8 +110,10 @@ const CHECKPOINT_KEY = 'smartset_free_ai_checkpoint_v1';
 async function digest(value: string): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), b => b.toString(16).padStart(2, '0')).join('');
 }
-export async function enrichWithFreeAi(local: LocalResult, options: {
-  workerUrl: string; turnstileToken: string; signal: AbortSignal; onProgress: (message: string) => void;
+/** Provider-independent loop: one call per chunk, resumable in this tab, project written only when all parts succeed. */
+export async function enrichWithAnalyzer(local: LocalResult, options: {
+  analyze: (text: string, signal: AbortSignal) => Promise<unknown>;
+  signal: AbortSignal; onProgress: (message: string) => void; label: string; modelUsed?: string;
 }): Promise<LocalResult> {
   const chunks = makeAiChunks(local.data.scenes);
   const id = await digest(JSON.stringify(chunks));
@@ -122,18 +125,12 @@ export async function enrichWithFreeAi(local: LocalResult, options: {
     }
   } catch { completed = []; }
   if (completed.length) options.onProgress(`Ripresa AI: ${completed.length} parti già completate in questa scheda.`);
-  let token = '';
-  if (completed.length < chunks.length) {
-    const session = await requestJson(options.workerUrl, '/session', { turnstileToken: options.turnstileToken }, options.signal);
-    if (typeof session.token !== 'string') throw new Error('Sessione AI non valida.');
-    token = session.token;
-  }
   for (let i = completed.length; i < chunks.length; i++) {
     options.signal.throwIfAborted();
-    options.onProgress(`AI gratuita: parte ${i + 1} di ${chunks.length}. Quota condivisa fra tutti gli utenti.`);
-    const response = await requestJson(options.workerUrl, '/analyze', { token, text: chunks[i].text }, options.signal);
+    options.onProgress(`${options.label}: parte ${i + 1} di ${chunks.length}.`);
+    const raw = await options.analyze(chunks[i].text, options.signal);
     options.signal.throwIfAborted();
-    completed.push(validateChunkResult(response.result, chunks[i].text));
+    completed.push(validateChunkResult(raw, chunks[i].text));
     try {
       const value = JSON.stringify({ id, completed });
       if (value.length > 2_000_000) throw new Error('CHECKPOINT_TOO_LARGE');
@@ -141,5 +138,24 @@ export async function enrichWithFreeAi(local: LocalResult, options: {
     } catch { options.onProgress('Spazio locale insufficiente per conservare la ripresa AI. Non chiudere questa scheda.'); }
   }
   options.signal.throwIfAborted();
-  return mergeAiResults(local, chunks, completed);
+  return mergeAiResults(local, chunks, completed, options.modelUsed);
+}
+
+export async function enrichWithFreeAi(local: LocalResult, options: {
+  workerUrl: string; turnstileToken: string; signal: AbortSignal; onProgress: (message: string) => void;
+}): Promise<LocalResult> {
+  let token = '';
+  return enrichWithAnalyzer(local, {
+    signal: options.signal, onProgress: options.onProgress,
+    label: 'AI gratuita (quota condivisa fra tutti gli utenti)',
+    analyze: async (text, signal) => {
+      // The Turnstile-backed session is opened only when a part actually needs the AI.
+      if (!token) {
+        const session = await requestJson(options.workerUrl, '/session', { turnstileToken: options.turnstileToken }, signal);
+        if (typeof session.token !== 'string') throw new Error('Sessione AI non valida.');
+        token = session.token;
+      }
+      return (await requestJson(options.workerUrl, '/analyze', { token, text }, signal)).result;
+    },
+  });
 }

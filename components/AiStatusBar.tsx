@@ -38,7 +38,7 @@ export const AiStatusBar: React.FC<AiStatusBarProps> = ({ status, fileName, mode
       case 'idle': return 'PRONTO';
       case 'selected': return 'FILE SELEZIONATO';
       case 'uploading': return 'LETTURA PDF...';
-      case 'analyzing': return aiMode ? 'ANALISI AI GRATUITA...' : 'ANALISI LOCALE...';
+      case 'analyzing': return aiMode ? 'ANALISI AI...' : 'ANALISI LOCALE...';
       case 'done': return 'COMPLETATO';
       case 'error': return 'ERRORE';
       default: return (status as string).toUpperCase();
