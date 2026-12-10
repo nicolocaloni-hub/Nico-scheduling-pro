@@ -197,6 +197,8 @@ export default {
       // Storage/network/config failures fail closed. Never fall back to a paid provider.
       response = fail('SERVICE_UNAVAILABLE', 'AI non disponibile. Riprova più tardi o usa lo spoglio locale.', 503, Date.now() + 60_000);
     }
+    // Responses relayed from the Durable Object have immutable headers: copy before adding CORS.
+    response = new Response(response.body, response);
     response.headers.set('Access-Control-Allow-Origin', origin);
     response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     response.headers.set('Access-Control-Allow-Headers', 'Content-Type');

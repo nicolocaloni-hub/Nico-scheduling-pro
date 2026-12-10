@@ -138,3 +138,20 @@ test('model output is strictly validated and unsupported evidence cannot add inv
   assert.deepEqual(validateChunkResult(output, 'Empty scene').elements, []);
   assert.equal(validateChunkResult(output, sample).elements.length, 1);
 });
+
+test('relayed Durable Object responses (immutable headers) still get CORS', async t => {
+  const s = setup();
+  // In production a stub.fetch() Response has immutable headers; mimic it.
+  const quota = { fetch: async (request: Request) => {
+    const response = await s.quota.fetch(request);
+    const headers = new Headers(response.headers);
+    headers.set = () => { throw new TypeError("Can't modify immutable headers."); };
+    Object.defineProperty(response, 'headers', { value: headers });
+    return response;
+  } };
+  const env = { ...s.env, QUOTA: { idFromName: (name: string) => name, get: () => quota } };
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true, hostname: new URL(origin).hostname, action: 'screenplay' }));
+  const session = await worker.fetch(clientRequest('/session', { turnstileToken: 'test' }), env);
+  assert.equal(session.status, 200);
+  assert.equal(session.headers.get('Access-Control-Allow-Origin'), origin);
+});
