@@ -3,7 +3,7 @@ import type { Project, Scene, ProductionElement, Stripboard, ProductionType, Str
 
 const LOCAL_STORAGE_KEY = 'nico_schedule_pro_db_v2';
 
-interface DBState {
+export interface DBState {
   projects: Project[];
   scenes: Record<string, Scene[]>; 
   elements: Record<string, ProductionElement[]>; 
@@ -39,9 +39,18 @@ const loadState = (): DBState => {
   return defaultState;
 };
 
+// Account sync listens here: every successful local write is announced.
+const changeListeners = new Set<() => void>();
+export const onLocalChange = (listener: () => void) => { changeListeners.add(listener); return () => { changeListeners.delete(listener); }; };
+const notifyChange = () => changeListeners.forEach(listener => listener());
+/** Raw access for the account sync; writeState does not notify (pulled data must not be pushed back). */
+export const readState = (): DBState => loadState();
+export const writeState = (state: DBState) => localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+
 const saveState = (state: DBState) => {
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+    notifyChange();
   } catch (e) {
     console.error("Failed to save state (Quota Exceeded?)", e);
     // Never fail silently: the user would believe the change was saved.
@@ -86,6 +95,7 @@ export const db = {
     const state = parseBackup(text);
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+      notifyChange();
     } catch {
       throw new Error('Memoria del browser insufficiente per ripristinare il backup. I dati attuali non sono stati modificati.');
     }
@@ -194,6 +204,7 @@ export const db = {
     if (analysisResult) state.analysisResults[projectId] = analysisResult;
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+      notifyChange();
     } catch {
       throw new Error('Memoria locale insufficiente: importazione non salvata. I dati precedenti sono rimasti intatti. Esporta un backup da Impostazioni e libera spazio.');
     }

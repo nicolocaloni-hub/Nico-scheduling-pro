@@ -23,11 +23,11 @@ export async function loadFreeAiUrl(): Promise<string> {
   return url.origin;
 }
 
-async function requestJson(url: string, path: string, body?: unknown, signal?: AbortSignal): Promise<any> {
+async function requestJson(url: string, path: string, body?: unknown, signal?: AbortSignal, accessToken = ''): Promise<any> {
   const timeout = AbortSignal.timeout(path === '/analyze' ? 95_000 : 15_000);
   const response = await fetch(`${url}${path}`, {
     method: body === undefined ? 'GET' : 'POST', cache: 'no-store', credentials: 'omit',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
@@ -40,10 +40,11 @@ async function requestJson(url: string, path: string, body?: unknown, signal?: A
   }
   return data;
 }
-export async function getFreeAiStatus(url: string): Promise<FreeAiStatus> {
+/** With an account token the status reports the personal quota. */
+export async function getFreeAiStatus(url: string, accessToken = ''): Promise<FreeAiStatus> {
   if (!url) return NOT_CONFIGURED;
   try {
-    const data = await requestJson(url, '/status');
+    const data = await requestJson(url, '/status', undefined, undefined, accessToken);
     if (data.available !== true || typeof data.siteKey !== 'string' || !data.siteKey) throw new Error('Stato AI non valido.');
     return data;
   } catch (error) {
@@ -142,7 +143,7 @@ export async function enrichWithAnalyzer(local: LocalResult, options: {
 }
 
 export async function enrichWithFreeAi(local: LocalResult, options: {
-  workerUrl: string; turnstileToken: string; signal: AbortSignal; onProgress: (message: string) => void;
+  workerUrl: string; turnstileToken: string; signal: AbortSignal; onProgress: (message: string) => void; accessToken?: string;
 }): Promise<LocalResult> {
   let token = '';
   return enrichWithAnalyzer(local, {
@@ -151,7 +152,7 @@ export async function enrichWithFreeAi(local: LocalResult, options: {
     analyze: async (text, signal) => {
       // The Turnstile-backed session is opened only when a part actually needs the AI.
       if (!token) {
-        const session = await requestJson(options.workerUrl, '/session', { turnstileToken: options.turnstileToken }, signal);
+        const session = await requestJson(options.workerUrl, '/session', { turnstileToken: options.turnstileToken, ...(options.accessToken ? { accessToken: options.accessToken } : {}) }, signal);
         if (typeof session.token !== 'string') throw new Error('Sessione AI non valida.');
         token = session.token;
       }

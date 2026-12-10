@@ -12,6 +12,7 @@ import { useTranslation } from '../services/i18n';
 import { useAnalysis } from '../contexts/AnalysisContext';
 import { FreeAiPanel } from '../components/FreeAiPanel';
 import { getFreeAiStatus, loadFreeAiUrl, NOT_CONFIGURED } from '../services/freeAiClient';
+import { getAccessToken } from '../services/cloud';
 import type { FreeAiStatus } from '../services/freeAiContract';
 import { connectOpenRouter, disconnectOpenRouter, getOpenRouterKey } from '../services/openRouter';
 import { FileText, Plus, SquarePen, Upload, ChevronRight } from 'lucide-react';
@@ -58,7 +59,7 @@ export const ScriptImport: React.FC = () => {
     const run = ++refreshRun.current;
     try {
       const url = await loadFreeAiUrl();
-      const status = await getFreeAiStatus(url);
+      const status = await getFreeAiStatus(url, getAccessToken());
       if (run !== refreshRun.current) return;
       setWorkerUrl(url); setAiStatus(status);
     } catch {

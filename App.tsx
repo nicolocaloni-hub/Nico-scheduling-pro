@@ -15,6 +15,7 @@ const ManualStripboardCreate = lazy(() => import('./pages/ManualStripboardCreate
 const LandingPage = lazy(() => import('./pages/LandingPage').then(m => ({ default: m.LandingPage })));
 const ODGPage = lazy(() => import('./pages/ODGPage').then(m => ({ default: m.ODGPage })));
 const DoodPage = lazy(() => import('./pages/DoodPage').then(m => ({ default: m.DoodPage })));
+const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })));
 import { AnalysisProvider } from './contexts/AnalysisContext';
 
 class ErrorBoundary extends Component<{children: ReactNode}, {hasError: boolean, error: Error | null}> {
@@ -72,6 +73,7 @@ const App: React.FC = () => {
             <Route path="/characters" element={<Layout><CharactersPage /></Layout>} />
             <Route path="/locations" element={<Layout><LocationsPage /></Layout>} />
             <Route path="/props" element={<Layout><PropsPage /></Layout>} />
+            <Route path="/account" element={<Layout><AccountPage /></Layout>} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
           </Suspense>

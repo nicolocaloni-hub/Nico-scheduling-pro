@@ -3,6 +3,9 @@ export const FREE_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 export const MAX_CHUNK_CHARS = 6000;
 export const MAX_OUTPUT_TOKENS = 2000;
 export const MAX_DAILY_CALLS = 80; // Conservative application guard, NOT a billing meter.
+// Fair share of the free daily allocation: each signed-in account, and all guests together.
+export const USER_DAILY_CALLS = 15;
+export const GUEST_DAILY_CALLS = 10;
 export const CATEGORIES = ['Cast', 'Comparse', 'Veicoli', 'Arredamento/Attrezzeria',
   'Effetti Speciali (SFX)', 'Effetti Visivi (VFX)', 'Costumi', 'Trucco/Acconciatura',
   'Animali', 'Greenery', 'Sicurezza', 'Musica', 'Suono', 'Macchina da Presa',

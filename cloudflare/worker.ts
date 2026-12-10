@@ -1,4 +1,4 @@
-import { EXTRACTION_PROMPT, FREE_MODEL, MAX_CHUNK_CHARS, MAX_DAILY_CALLS,
+import { EXTRACTION_PROMPT, FREE_MODEL, GUEST_DAILY_CALLS, MAX_CHUNK_CHARS, MAX_DAILY_CALLS, USER_DAILY_CALLS,
   MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, extractJson, nextUtcDay, validateChunkResult } from '../services/freeAiContract.ts';
 
 // Structural interfaces keep the site's TypeScript build independent of Wrangler.
@@ -14,11 +14,14 @@ interface Env {
   ALLOWED_ORIGINS: string;
   TURNSTILE_SITE_KEY: string;
   TURNSTILE_SECRET_KEY: string;
+  SUPABASE_URL?: string;
+  SUPABASE_KEY?: string;
 }
-type Session = { ip: string; expires: number; remaining: number };
+type Session = { ip: string; expires: number; remaining: number; user?: string | null };
 type Ledger = { resetAt: number; calls: number; blocked: boolean; sessions: Record<string, Session>;
   ips: Record<string, { sessions: number; calls: number; last: number }>; attempts: number;
-  flights: Record<string, { ip: string; expires: number }> };
+  flights: Record<string, { ip: string; expires: number }>;
+  users: Record<string, number>; guestCalls: number };
 const reply = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
 const fail = (code: string, message: string, status: number, retryAt?: number) => {
   const response = reply({ available: false, code, message, ...(retryAt ? { retryAt } : {}) }, status);
@@ -30,7 +33,7 @@ export function isFreeQuotaError(error: unknown): boolean {
   return String(e?.code) === '3036' || /\b3036\b|daily free allocation|daily.*neuron.*limit/i.test(String(e?.message || ''));
 }
 const freshLedger = (now: number): Ledger => ({ resetAt: nextUtcDay(now), calls: 0, blocked: false,
-  sessions: {}, ips: {}, attempts: 0, flights: {} });
+  sessions: {}, ips: {}, attempts: 0, flights: {}, users: {}, guestCalls: 0 });
 
 /** One durable, transactional ledger for ALL visitors and Worker instances. Never stores scripts. */
 export class FreeQuota {
@@ -43,6 +46,12 @@ export class FreeQuota {
     return this.storage.transaction(async storage => {
       let state = await storage.get<Ledger>('ledger');
       if (!state || now >= state.resetAt) state = freshLedger(now);
+      state.users ??= {}; state.guestCalls ??= 0; // ledgers saved before per-account quotas
+      // Fair share: each account has its own daily cap, guests share a smaller one.
+      const shareLeft = (user?: string | null) => user ? USER_DAILY_CALLS - (state!.users[user] || 0) : GUEST_DAILY_CALLS - state!.guestCalls;
+      const shareExhausted = (user?: string | null) => user
+        ? fail('USER_QUOTA', `Hai usato la tua quota AI personale di oggi (${USER_DAILY_CALLS} parti). Si rinnova a mezzanotte UTC; le parti già analizzate restano in questa scheda.`, 429, state!.resetAt)
+        : fail('GUEST_QUOTA', `La riserva AI per gli ospiti è esaurita per oggi. Accedi con un account per avere la tua quota personale (${USER_DAILY_CALLS} parti al giorno).`, 429, state!.resetAt);
       for (const [id, session] of Object.entries(state.sessions)) if (session.expires <= now) delete state.sessions[id];
       for (const [id, flight] of Object.entries(state.flights)) if (flight.expires <= now) delete state.flights[id];
       const exhausted = () => fail('QUOTA_EXHAUSTED', 'Quota AI gratuita o limite giornaliero di sicurezza esaurito. Nessun servizio a pagamento verrà utilizzato.', 429, state.resetAt);
@@ -51,7 +60,9 @@ export class FreeQuota {
         if (state.blocked || state.calls >= MAX_DAILY_CALLS) return exhausted();
         const ip = body.ip ? state.ips[body.ip] : undefined;
         if (ip && (ip.calls >= 60 || ip.sessions >= 8)) return fail('RATE_LIMITED', 'Limite AI giornaliero di questa connessione raggiunto.', 429, state.resetAt);
-        return reply({ available: true, code: 'READY', message: 'AI gratuita disponibile', remainingCalls: MAX_DAILY_CALLS - state.calls, retryAt: state.resetAt });
+        if (shareLeft(body.user) <= 0) return shareExhausted(body.user);
+        return reply({ available: true, code: 'READY', message: body.user ? 'AI gratuita disponibile · quota personale' : 'AI gratuita disponibile',
+          remainingCalls: Math.min(MAX_DAILY_CALLS - state.calls, shareLeft(body.user)), retryAt: state.resetAt });
       }
       if (path === '/block') {
         // Ignore a late failure from a request admitted before the UTC reset.
@@ -71,17 +82,19 @@ export class FreeQuota {
       if (path === '/session') {
         if (Object.keys(state.sessions).length >= 100) return fail('BUSY', 'Servizio occupato. Riprova più tardi.', 429, now + 60_000);
         const token = crypto.randomUUID() + crypto.randomUUID();
-        state.sessions[token] = { ip: body.ip, expires: now + 60 * 60_000, remaining: 80 };
+        state.sessions[token] = { ip: body.ip, expires: now + 60 * 60_000, remaining: 80, user: typeof body.user === 'string' ? body.user : null };
         return save(reply({ token }));
       }
       if (path === '/reserve') {
         const session = Object.hasOwn(state.sessions, body.token) ? state.sessions[body.token] : undefined;
         if (!session || session.ip !== body.ip || session.remaining <= 0) return fail('SESSION_EXPIRED', 'Verifica anti-bot scaduta. Esegui una nuova verifica e riprendi.', 401);
+        if (shareLeft(session.user) <= 0) return shareExhausted(session.user);
         const ip = state.ips[body.ip];
         if (!ip || ip.calls >= 60) return fail('RATE_LIMITED', 'Limite AI giornaliero di questa connessione raggiunto.', 429, state.resetAt);
         if (Object.values(state.flights).some(f => f.ip === body.ip) || Object.keys(state.flights).length >= 3) return fail('BUSY', 'Analisi già in corso o servizio occupato. Riprova tra poco.', 429, now + 15_000);
         const id = crypto.randomUUID();
         state.calls++; ip.calls++; session.remaining--;
+        if (session.user) state.users[session.user] = (state.users[session.user] || 0) + 1; else state.guestCalls++;
         state.flights[id] = { ip: body.ip, expires: now + 100_000 };
         // Reserve before inference. Errors/timeouts are NOT refunded or automatically retried.
         return save(reply({ id, resetAt: state.resetAt }));
@@ -108,6 +121,24 @@ async function limitedJson(request: Request): Promise<any> {
     return JSON.parse(text + decoder.decode());
   } finally { reader.releaseLock(); }
 }
+/**
+ * Signed-in SmartSet user id, asked to Supabase itself (no JWT secret needed here).
+ * null = guest (no token, or an anonymous account: those could be created without limit).
+ */
+async function accountOf(token: unknown, env: Env): Promise<string | null | 'invalid'> {
+  if (!token) return null;
+  if (typeof token !== 'string' || token.length > 4096 || !env.SUPABASE_URL || !env.SUPABASE_KEY) return 'invalid';
+  const response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) return 'invalid';
+  const user = await response.json() as { id?: unknown; is_anonymous?: unknown; email?: unknown };
+  if (user.is_anonymous || !user.email || typeof user.id !== 'string') return null;
+  return user.id;
+}
+const bearer = (request: Request) => request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') || null;
+const loginExpired = () => fail('LOGIN_EXPIRED', 'Accesso scaduto: esci e rientra dall’account, oppure continua come ospite.', 401);
+
 async function fingerprint(ip: string, secret: string): Promise<string> {
   const bytes = new TextEncoder().encode(`${secret}:${new Date().toISOString().slice(0, 10)}:${ip}`);
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
@@ -126,7 +157,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === '/status' && request.method === 'GET') {
     const address = request.headers.get('CF-Connecting-IP');
     if (!address) return fail('FORBIDDEN', 'Connessione non verificabile.', 403);
-    const result = await ledger('/status', { ip: await fingerprint(address, env.TURNSTILE_SECRET_KEY) });
+    const user = await accountOf(bearer(request), env);
+    if (user === 'invalid') return loginExpired();
+    const result = await ledger('/status', { ip: await fingerprint(address, env.TURNSTILE_SECRET_KEY), user });
     const response = reply({ ...await result.json() as object, siteKey: env.TURNSTILE_SITE_KEY }, result.status);
     if (result.headers.has('Retry-After')) response.headers.set('Retry-After', result.headers.get('Retry-After')!);
     return response;
@@ -150,7 +183,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (!check.success || check.action !== 'screenplay' || check.hostname !== new URL(request.headers.get('Origin')!).hostname) {
       return fail('BOT_CHECK', 'Verifica anti-bot non valida o scaduta. Ripeti la verifica.', 403);
     }
-    return ledger('/session', { ip });
+    const user = await accountOf(body.accessToken, env);
+    if (user === 'invalid') return loginExpired();
+    return ledger('/session', { ip, user });
   }
   if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > MAX_CHUNK_CHARS
     || typeof body.token !== 'string' || !/^[0-9a-f-]{72}$/.test(body.token)) return fail('BAD_BODY', 'Testo o sessione non validi.', 400);
@@ -203,7 +238,7 @@ export default {
     response = new Response(response.body, response);
     response.headers.set('Access-Control-Allow-Origin', origin);
     response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    response.headers.set('Access-Control-Allow-Headers', 'Content-Type');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     response.headers.set('Vary', 'Origin');
     response.headers.set('Cache-Control', 'no-store');
     response.headers.set('X-Content-Type-Options', 'nosniff');
