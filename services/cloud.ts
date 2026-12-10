@@ -141,7 +141,7 @@ export async function signIn(email: string, password: string): Promise<void> {
 /** Returns 'confirm' when the account must be confirmed from the email before signing in. */
 export async function signUp(email: string, password: string): Promise<'signed-in' | 'confirm'> {
   const { data, error } = await supabase.auth.signUp({ email: email.trim(), password,
-    options: { emailRedirectTo: `${window.location.origin}/` } });
+    options: { emailRedirectTo: `${window.location.origin}/?sb_confirmed=1` } });
   if (error) throw new Error(authError(error.message));
   if (!data.session) return 'confirm';
   await syncAfterLogin(data.session);
@@ -173,12 +173,17 @@ export async function updatePassword(password: string): Promise<void> {
   if (error) throw new Error(authError(error.message));
 }
 
-/** Runs once at startup: a password-reset link lands on /?sb_recovery=1&code=... */
+/**
+ * Runs once at startup. Email links come back as /?sb_recovery=1&code=... (password reset)
+ * or /?sb_confirmed=1&code=... (signup confirmed). Returns true if the URL was ours.
+ */
 export async function completePasswordRecovery(): Promise<boolean> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('code');
-  if (!params.has('sb_recovery') || !code) return false;
-  window.history.replaceState(null, '', `${window.location.origin}/#/account?reset=1`);
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  return !error;
+  const recovery = params.has('sb_recovery');
+  if (!recovery && !params.has('sb_confirmed')) return false;
+  window.history.replaceState(null, '', `${window.location.origin}/#/account${recovery ? '?reset=1' : ''}`);
+  // Opened in another browser the exchange fails (no PKCE verifier): the email is confirmed anyway, the user signs in.
+  if (code) await supabase.auth.exchangeCodeForSession(code).catch(() => {});
+  return true;
 }
