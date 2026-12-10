@@ -132,6 +132,14 @@ async function limitedJson(request: Request): Promise<any> {
     return JSON.parse(text + decoder.decode());
   } finally { reader.releaseLock(); }
 }
+/** Structure of a model answer for the logs (types, keys, lengths): no screenplay text. */
+function shapeOf(value: unknown, depth = 0): string {
+  if (typeof value === 'string') { try { return `json:${shapeOf(JSON.parse(value), depth)}`; } catch { return `text(${value.length})`; } }
+  if (Array.isArray(value)) return `array(${value.length})${value.length && depth < 2 ? `[${shapeOf(value[0], depth + 1)}]` : ''}`;
+  if (value && typeof value === 'object') return `{${Object.entries(value).slice(0, 8).map(([k, v]) => `${k}:${depth < 2 ? shapeOf(v, depth + 1) : typeof v}`).join(',')}}`;
+  return typeof value;
+}
+
 /**
  * Signed-in SmartSet user id, asked to Supabase itself (no JWT secret needed here).
  * null = guest (no token, or an anonymous account: those could be created without limit).
@@ -204,6 +212,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (!reservation.ok) return reservation;
   const { id, resetAt } = await reservation.json() as { id: string; resetAt: number };
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  let lastOutput: unknown;
   try {
     const result = await Promise.race([
       env.AI.run(FREE_MODEL, {
@@ -217,12 +226,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     // Truncated answer: tell the client to split the request instead of storing half a result.
     if (choice?.finish_reason === 'length') return fail('TOO_LONG', 'Risposta AI troppo lunga per questa parte del copione. Riprova o usa lo spoglio locale.', 422);
     const output = choice?.message?.content ?? result?.response;
+    lastOutput = output;
     const parsed = typeof output === 'string' ? extractJson(output) : output;
     const results = validateBatchResult(parsed, parts.texts);
     return reply({ results, ...(typeof body.text === 'string' ? { result: results[0] } : {}), model: FREE_MODEL });
   } catch (error) {
-    // Only the error kind is logged, never the screenplay text.
-    console.error('analyze failed', String((error as Error)?.message || error).slice(0, 300));
+    // Only the error kind and the answer's structure are logged, never the screenplay text.
+    console.error('analyze failed', String((error as Error)?.message || error).slice(0, 300), shapeOf(lastOutput));
     if (isFreeQuotaError(error)) {
       await ledger('/block', { resetAt });
       return fail('QUOTA_EXHAUSTED', 'Quota AI gratuita esaurita. L’analisi si sbloccherà al rinnovo. Nessun addebito o passaggio a modelli a pagamento.', 429, resetAt);

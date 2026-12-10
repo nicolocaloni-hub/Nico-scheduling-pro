@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { FreeQuota, isFreeQuotaError } from './worker.ts';
-import { FREE_MODEL, GUEST_DAILY_CALLS, MAX_DAILY_CALLS, MAX_OUTPUT_TOKENS, USER_DAILY_CALLS, nextUtcDay, validateChunkResult } from '../services/freeAiContract.ts';
+import { FREE_MODEL, GUEST_DAILY_CALLS, MAX_DAILY_CALLS, MAX_OUTPUT_TOKENS, USER_DAILY_CALLS, nextUtcDay, validateBatchResult, validateChunkResult } from '../services/freeAiContract.ts';
 
 class MemoryStorage {
   values = new Map<string, any>();
@@ -140,7 +140,8 @@ test('provider quota 3036 blocks globally; transient capacity and invalid JSON d
 test('model output is strictly validated and unsupported evidence cannot add invented props', () => {
   assert.deepEqual(validateChunkResult({ synopsis: 'x', elements: [{ name: 'x', category: 'invented', evidence: 'xxx' }, ...output.elements] }, sample).elements.length, 1);
   assert.equal(validateChunkResult({ synopsis: 'x'.repeat(801), elements: [] }, sample).synopsis.length, 800);
-  assert.throws(() => validateChunkResult({ elements: [] }, sample));
+  assert.deepEqual(validateChunkResult({ elements: [] }, sample), { synopsis: '', elements: [] });
+  assert.throws(() => validateChunkResult('not an object', sample));
   assert.deepEqual(validateChunkResult(output, 'Empty scene').elements, []);
   assert.equal(validateChunkResult(output, sample).elements.length, 1);
 });
@@ -202,4 +203,12 @@ test('account token: verified with Supabase; anonymous accounts count as guests;
   userStatus = 401; now += 11_000;
   const expired = await worker.fetch(clientRequest('/session', { turnstileToken: 't', accessToken: 'tok-3' }), env);
   assert.equal(expired.status, 401); assert.equal((await expired.json() as any).code, 'LOGIN_EXPIRED');
+});
+
+test('batch answers are read in the shapes models actually return', () => {
+  const part = { synopsis: 'Marco prende un orologio.', elements: output.elements };
+  for (const shape of [{ parts: [{ part: 1, ...part }] }, [part], { parts: JSON.stringify([part]) }, part, { scene: [{ part: '1', ...part }] }, JSON.stringify({ parts: [part] })]) {
+    assert.equal(validateBatchResult(shape, [sample])[0].elements.length, 1, JSON.stringify(shape).slice(0, 40));
+  }
+  assert.throws(() => validateBatchResult({ nothing: true }, [sample]));
 });

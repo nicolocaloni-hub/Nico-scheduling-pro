@@ -39,8 +39,10 @@ export const normalizeEvidence = (value: string) => value.normalize('NFKC').repl
  * invented quote) are dropped, not fatal: free models often get one detail wrong.
  */
 export function validateChunkResult(value: unknown, text: string): AiChunkResult {
-  const data = value as AiChunkResult;
-  if (!data || typeof data.synopsis !== 'string' || !Array.isArray(data.elements)) throw new Error('INVALID_AI_OUTPUT');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('INVALID_AI_OUTPUT');
+  // A missing synopsis or element list is an empty answer, not a broken one.
+  const raw = value as Partial<AiChunkResult>;
+  const data = { synopsis: typeof raw.synopsis === 'string' ? raw.synopsis : '', elements: Array.isArray(raw.elements) ? raw.elements : [] };
   const source = normalizeEvidence(text);
   const elements = data.elements.filter(element => element && typeof element.name === 'string'
     && element.name.trim() && element.name.length <= 120
@@ -86,12 +88,25 @@ export function buildBatchMessage(texts: string[], known: string[] = []): string
 }
 
 /** Checks every part against its own text. A missing or malformed part becomes empty; all of them failing is an error. */
+/** The parts list as models actually return it: {parts:[…]}, a bare array, parts as a JSON string, or one single part. */
+export function batchParts(value: unknown): unknown[] | null {
+  if (typeof value === 'string') { try { value = extractJson(value.trim().startsWith('[') ? `{"parts":${value}}` : value); } catch { return null; } }
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== 'object') return null;
+  const object = value as Record<string, unknown>;
+  if (Array.isArray(object.parts)) return object.parts;
+  if (typeof object.parts === 'string') return batchParts(object.parts);
+  const list = Object.values(object).find(v => Array.isArray(v) && v.length && v.every(x => x && typeof x === 'object' && !Array.isArray(x) && ('synopsis' in x || 'part' in x)));
+  if (list) return list as unknown[];
+  return 'synopsis' in object || 'elements' in object ? [object] : null;
+}
+
 export function validateBatchResult(value: unknown, texts: string[]): AiChunkResult[] {
-  const parts = (value as { parts?: unknown } | null)?.parts;
-  if (!Array.isArray(parts)) throw new Error('INVALID_AI_OUTPUT');
+  const parts = batchParts(value);
+  if (!parts) throw new Error('INVALID_AI_OUTPUT');
   let valid = 0;
   const results = texts.map((text, i) => {
-    const part = parts.find(p => (p as { part?: unknown } | null)?.part === i + 1) ?? parts[i];
+    const part = parts.find(p => Number((p as { part?: unknown } | null)?.part) === i + 1) ?? parts[i];
     try { const result = validateChunkResult(part, text); valid++; return result; }
     catch { return { synopsis: '', elements: [] }; }
   });
