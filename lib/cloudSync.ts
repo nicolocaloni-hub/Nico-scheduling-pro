@@ -35,7 +35,7 @@ export function putSlice(state: DBState, slice: Slice) {
   const index = state.projects.findIndex(p => p.id === id);
   if (index >= 0) state.projects[index] = slice.project; else state.projects.push(slice.project);
   for (const key of SECTIONS) {
-    const section = ((state as any)[key] ??= {}) as Record<string, unknown>;
+    const section = ((state as unknown as Record<string, Record<string, unknown>>)[key] ??= {});
     if (slice[key] === undefined) delete section[id]; else section[id] = slice[key];
   }
 }

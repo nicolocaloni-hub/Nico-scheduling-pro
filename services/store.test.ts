@@ -26,3 +26,18 @@ test('invalid backups are rejected and leave data untouched', async () => {
   assert.throws(() => parseBackup('{"projects":[],"scenes":[]}'), /scenes/);
   assert.equal(JSON.parse(db.exportBackup()).data.projects.length, JSON.parse(before).data.projects.length);
 });
+
+test('print setup survives a new script import and the analysis reset', async () => {
+  const p = await db.createProject('Stampa', 'Lungometraggio' as any);
+  const printSetup = { includeExtraBanners: true, daySettings: { '2026-12-10': { startTime: '07:00' } } };
+  await db.savePrintSetup(p.id, printSetup);
+  // Print settings alone are not an analysis.
+  assert.equal(await db.getAnalysisResult(p.id), null);
+  const analysis = { summary: { sceneCount: 0, locationCount: 0, castCount: 0, propsCount: 0 }, data: { scenes: [], elements: [], sceneElements: {}, warnings: [] } };
+  await db.saveImportedScript(p.id, [], [], 'copione.pdf', analysis as any);
+  assert.deepEqual(await db.getPrintSetup(p.id), printSetup);
+  assert.equal((await db.getAnalysisResult(p.id))?.summary.sceneCount, 0);
+  await db.clearAnalysisResult(p.id);
+  assert.equal(await db.getAnalysisResult(p.id), null);
+  assert.deepEqual(await db.getPrintSetup(p.id), printSetup);
+});

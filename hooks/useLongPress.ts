@@ -21,8 +21,8 @@ export const useLongPress = ({ onLongPress, onClick, threshold = 800 }: UseLongP
         x = e.touches[0].clientX;
         y = e.touches[0].clientY;
     } else {
-        x = (e as any).clientX;
-        y = (e as any).clientY;
+        x = e.clientX;
+        y = e.clientY;
     }
     startPos.current = { x, y };
 
@@ -40,8 +40,8 @@ export const useLongPress = ({ onLongPress, onClick, threshold = 800 }: UseLongP
             x = e.touches[0].clientX;
             y = e.touches[0].clientY;
         } else if ('clientX' in e) {
-            x = (e as any).clientX;
-            y = (e as any).clientY;
+            x = e.clientX;
+            y = e.clientY;
         }
         
         if (Math.abs(x - startPos.current.x) > 20 || Math.abs(y - startPos.current.y) > 20) {

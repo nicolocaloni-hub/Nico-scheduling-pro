@@ -260,3 +260,9 @@ export function parseScreenplayLines(input: ScriptLine[]) {
       propsCount: [...elements.values()].filter(e => e.category === ElementCategory.Props).length },
     modelUsed: 'Parser locale · senza AI' };
 }
+
+/** Result of a script analysis (local parser, optionally enriched by AI), as stored with the project. */
+export type ScreenplayAnalysis = ReturnType<typeof parseScreenplayLines>;
+export type AnalysisData = ScreenplayAnalysis['data'];
+export type AnalysisSummary = ScreenplayAnalysis['summary'];
+export type StoredAnalysis = { summary: AnalysisSummary; modelUsed?: string; data: AnalysisData; fileName?: string };

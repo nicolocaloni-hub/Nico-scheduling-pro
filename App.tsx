@@ -17,6 +17,7 @@ const ODGPage = lazy(() => import('./pages/ODGPage').then(m => ({ default: m.ODG
 const DoodPage = lazy(() => import('./pages/DoodPage').then(m => ({ default: m.DoodPage })));
 const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })));
 import { AnalysisProvider } from './contexts/AnalysisContext';
+import { DialogHost } from './components/DialogHost';
 
 class ErrorBoundary extends Component<{children: ReactNode}, {hasError: boolean, error: Error | null}> {
   constructor(props: {children: ReactNode}) {
@@ -78,6 +79,7 @@ const App: React.FC = () => {
           </Routes>
           </Suspense>
         </HashRouter>
+        <DialogHost />
       </AnalysisProvider>
     </ErrorBoundary>
   );

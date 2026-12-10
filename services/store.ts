@@ -1,5 +1,7 @@
 
-import type { Project, Scene, ProductionElement, Stripboard, ProductionType, ScriptVersion, CalendarEvent, ODGData, PrintSetup } from "../types";
+import type { Project, Scene, ProductionElement, Stripboard, ProductionType, ScriptVersion, CalendarEvent, ODGData, PrintSetup, ManualPdlDraft } from "../types";
+import { showError } from './dialogs.ts';
+import type { StoredAnalysis } from './screenplayParser.ts';
 
 const LOCAL_STORAGE_KEY = 'nico_schedule_pro_db_v2';
 
@@ -11,8 +13,13 @@ export interface DBState {
   scripts: Record<string, ScriptVersion[]>; 
   calendarEvents: Record<string, CalendarEvent[]>;
   odgs: Record<string, ODGData[]>; // projectId -> ODGData[]
-  analysisResults: Record<string, any>; // projectId -> result object
+  // projectId -> per-project extras: last script analysis plus print setup and manual draft.
+  analysisResults: Record<string, ProjectExtras>;
 }
+
+/** The analysis fields are absent until a script is imported. */
+export type ProjectExtras = Partial<StoredAnalysis> & { printSetup?: PrintSetup; manualDraft?: ManualPdlDraft };
+const ANALYSIS_KEYS = ['summary', 'data', 'modelUsed', 'fileName'] as const;
 
 const defaultState: DBState = { 
   projects: [], 
@@ -54,9 +61,7 @@ const saveState = (state: DBState) => {
   } catch (e) {
     console.error("Failed to save state (Quota Exceeded?)", e);
     // Never fail silently: the user would believe the change was saved.
-    if (typeof window !== 'undefined' && typeof window.alert === 'function') {
-      window.alert('Salvataggio non riuscito: memoria del browser piena. Esporta un backup da Impostazioni e libera spazio.');
-    }
+    void showError('Memoria del browser piena: l’ultima modifica non è stata salvata. Esporta un backup da Impostazioni e libera spazio.', 'Salvataggio non riuscito');
   }
 };
 
@@ -124,22 +129,18 @@ export const db = {
     return newProject;
   },
   
-  saveAnalysisResult: async (projectId: string, result: any): Promise<void> => {
-    const state = loadState();
-    if (!state.analysisResults) state.analysisResults = {};
-    state.analysisResults[projectId] = result;
-    saveState(state);
-  },
-
-  getAnalysisResult: async (projectId: string): Promise<any> => {
-    const state = loadState();
-    return state.analysisResults?.[projectId] || null;
+  getAnalysisResult: async (projectId: string): Promise<StoredAnalysis | null> => {
+    const extras = loadState().analysisResults?.[projectId];
+    // Print setup or a manual draft alone is not an analysis.
+    return extras?.summary && extras.data ? extras as StoredAnalysis : null;
   },
 
   clearAnalysisResult: async (projectId: string): Promise<void> => {
     const state = loadState();
-    if (state.analysisResults && state.analysisResults[projectId]) {
-      delete state.analysisResults[projectId];
+    const extras = state.analysisResults?.[projectId];
+    if (extras) {
+      // Only the analysis: print setup and manual draft stay.
+      ANALYSIS_KEYS.forEach(key => delete extras[key]);
       saveState(state);
     }
   },
@@ -172,7 +173,7 @@ export const db = {
   },
 
   // One localStorage write: a quota error must not leave half an imported script.
-  saveImportedScript: async (projectId: string, scenes: Scene[], elements: ProductionElement[], fileName: string, analysisResult?: any): Promise<void> => {
+  saveImportedScript: async (projectId: string, scenes: Scene[], elements: ProductionElement[], fileName: string, analysisResult?: StoredAnalysis): Promise<void> => {
     const state = loadState();
     const project = state.projects.find(p => p.id === projectId);
     if (!project) throw new Error('Il progetto non esiste più. Crea o seleziona un progetto e riprova.');
@@ -186,8 +187,9 @@ export const db = {
       id: crypto.randomUUID(), projectId, fileName, fileUrl: '#local',
       version: (state.scripts[projectId]?.length || 0) + 1, createdAt: new Date().toISOString()
     }];
-    delete state.analysisResults[projectId];
-    if (analysisResult) state.analysisResults[projectId] = analysisResult;
+    // A new import replaces the analysis but keeps the print setup (times per shooting day).
+    const { printSetup, manualDraft } = state.analysisResults[projectId] || {};
+    state.analysisResults[projectId] = { printSetup, manualDraft, ...analysisResult };
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
       notifyChange();
@@ -299,7 +301,7 @@ export const db = {
     }
   },
 
-  saveManualPdlDraft: async (projectId: string, draft: any): Promise<void> => {
+  saveManualPdlDraft: async (projectId: string, draft: ManualPdlDraft): Promise<void> => {
     const state = loadState();
     if (!state.analysisResults) state.analysisResults = {};
     if (!state.analysisResults[projectId]) state.analysisResults[projectId] = {};
@@ -307,7 +309,7 @@ export const db = {
     saveState(state);
   },
 
-  loadManualPdlDraft: async (projectId: string): Promise<any> => {
+  loadManualPdlDraft: async (projectId: string): Promise<ManualPdlDraft | null> => {
     const state = loadState();
     return state.analysisResults?.[projectId]?.manualDraft || null;
   },
@@ -343,28 +345,6 @@ export const db = {
   getPrintSetup: async (projectId: string): Promise<PrintSetup | null> => {
     const state = loadState();
     return state.analysisResults?.[projectId]?.printSetup || null;
-  },
-
-  // Generic method to delete UI banners if we were tracking them by ID
-  // Since banners are hardcoded in components (like "Creazione Manuale"), we can't delete them from store easily unless we flag them as hidden.
-  // Let's add a 'hiddenBanners' set to store.
-  hideBanner: async (bannerId: string): Promise<void> => {
-    const state = loadState();
-    if (!state.analysisResults) state.analysisResults = {};
-    if (!state.analysisResults['global']) state.analysisResults['global'] = {};
-    
-    const hidden = state.analysisResults['global'].hiddenBanners || [];
-    if (!hidden.includes(bannerId)) {
-      hidden.push(bannerId);
-      state.analysisResults['global'].hiddenBanners = hidden;
-      saveState(state);
-    }
-  },
-
-  isBannerHidden: (bannerId: string): boolean => {
-    const state = loadState();
-    const hidden = state.analysisResults?.['global']?.hiddenBanners || [];
-    return hidden.includes(bannerId);
   },
 
   getODG: async (projectId: string, date: string): Promise<ODGData | null> => {

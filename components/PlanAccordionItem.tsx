@@ -1,12 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, Printer, Rows3, Columns3, CalendarPlus, ListChecks, Users, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Stripboard, Scene, Strip, ElementCategory, ProductionElement } from '../types';
+import { Stripboard, Scene, Strip, ElementCategory, ProductionElement, Project } from '../types';
 import { db } from '../services/store';
 import { SceneEditorModal } from './SceneEditorModal';
 import { PrintSetupModal } from './PrintSetupModal';
 import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import autoTable, { type CellInput, type RowInput } from 'jspdf-autotable';
+
+/** A schedule row that carries its strip colour for didParseCell. */
+type ColouredRow = CellInput[] & { movieMagicColor?: [number, number, number] };
 import { useTranslation } from '../services/i18n';
 import { useLongPress } from '../hooks/useLongPress';
 import { AddDayModal } from './AddDayModal';
@@ -36,7 +39,7 @@ interface PlanAccordionItemProps {
   onDelete: () => void;
   onElementDeleted?: (elementId: string) => void;
   projectName?: string;
-  project?: any;
+  project?: Project | null;
 }
 
 export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({ 
@@ -151,7 +154,7 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
     doc.setFontSize(16);
     doc.text("SHOOTING SCHEDULE", 14, 20);
     
-    const rows: any[] = [];
+    const rows: RowInput[] = [];
     
     // Use sortedStrips to generate PDF in order
     let currentDayLabel = '';
@@ -187,7 +190,7 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
 
       const shortSynopsis = s.synopsis ? (s.synopsis.length > 80 ? s.synopsis.substring(0, 80).trim() + '...' : s.synopsis) : '';
 
-      const rowData: any = [
+      const rowData: ColouredRow = [
         s.sceneNumber,
         s.intExt,
         `${s.slugline}${shortSynopsis ? '\n' + shortSynopsis : ''}`,
@@ -215,7 +218,7 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
         2: { cellWidth: 'auto' } // Ensure description column takes available space
       },
       didParseCell: (data) => {
-        const row: any = data.row.raw;
+        const row = data.row.raw as ColouredRow;
         if (row && row.movieMagicColor) {
           data.cell.styles.fillColor = row.movieMagicColor;
         }

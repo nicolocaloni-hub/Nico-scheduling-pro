@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { confirmDialog } from '../services/dialogs';
 import { CalendarEvent, Scene } from '../types';
 import { db } from '../services/store';
 import { Button } from './Button';
@@ -65,7 +66,7 @@ export const DayEventsSheet: React.FC<DayEventsSheetProps> = ({
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Eliminare questo evento?')) {
+    if (await confirmDialog({ title: 'Eliminare l’evento?', message: 'L’evento verrà rimosso dal calendario.', confirmText: 'Elimina', danger: true })) {
       await db.deleteEvent(projectId, id);
       onUpdate();
     }

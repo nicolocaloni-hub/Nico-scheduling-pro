@@ -49,10 +49,10 @@ export const ManualStripboardCreate: React.FC = () => {
       if (draft.currentScene) {
         const cs = draft.currentScene;
         setSceneNumber(cs.sceneNumber || '');
-        setIntExt(cs.intExt || 'INT.');
+        setIntExt(cs.intExt || IntExt.INT);
         setSetName(cs.setName || '');
         setLocationName(cs.locationName || '');
-        setDayNight(cs.dayNight || 'DAY');
+        setDayNight(cs.dayNight || DayNight.DAY);
         setPages(cs.pages || '');
         setSynopsis(cs.synopsis || '');
         setSelectedCast(cs.selectedCast || []);
@@ -205,11 +205,11 @@ export const ManualStripboardCreate: React.FC = () => {
           <div className="space-y-4 animate-in slide-in-from-right">
              <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Interno / Esterno</label>
              <div className="grid grid-cols-2 gap-3">
-               {['INT.', 'EXT.', 'I/E.'].map(opt => (
+               {Object.values(IntExt).map(opt => (
                  <button 
                    key={opt}
-                   onClick={() => { setIntExt(opt as IntExt); setStep(3); }}
-                   className={`p-4 rounded-xl border font-bold ${intExt === opt ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400'}`}
+                   onClick={() => { setIntExt(opt); setStep(3); }}
+                   className={`p-4 rounded-xl border font-bold ${intExt === opt ? 'bg-primary-600 border-primary-500 text-white' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-400'}`}
                  >
                    {opt}
                  </button>
@@ -259,11 +259,11 @@ export const ManualStripboardCreate: React.FC = () => {
           <div className="space-y-4 animate-in slide-in-from-right">
              <label className="block text-sm font-bold text-gray-500 dark:text-gray-400">Giorno / Notte</label>
              <div className="grid grid-cols-2 gap-3">
-               {['DAY', 'NIGHT', 'MORNING', 'EVENING'].map(opt => (
+               {Object.values(DayNight).map(opt => (
                  <button 
                    key={opt}
-                   onClick={() => { setDayNight(opt as DayNight); setStep(6); }}
-                   className={`p-4 rounded-xl border font-bold ${dayNight === opt ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400'}`}
+                   onClick={() => { setDayNight(opt); setStep(6); }}
+                   className={`p-4 rounded-xl border font-bold ${dayNight === opt ? 'bg-primary-600 border-primary-500 text-white' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-400'}`}
                  >
                    {opt}
                  </button>

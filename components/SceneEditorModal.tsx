@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Scene, ProductionElement, ElementCategory } from '../types';
+import { Scene, ProductionElement, ElementCategory, IntExt, DayNight } from '../types';
 import { Button } from './Button';
 import { useTranslation } from '../services/i18n';
 import { db } from '../services/store';
@@ -19,7 +19,7 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({ scene, eleme
   const [elementToDelete, setElementToDelete] = useState<ProductionElement | null>(null);
   const { t } = useTranslation();
 
-  const handleChange = (field: keyof Scene, value: any) => {
+  const handleChange = <K extends keyof Scene>(field: K, value: Scene[K]) => {
     setData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -126,12 +126,12 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({ scene, eleme
             <div className="grid grid-cols-3 gap-2">
               <select 
                 value={data.intExt} 
-                onChange={e => handleChange('intExt', e.target.value)}
+                onChange={e => handleChange('intExt', e.target.value as IntExt)}
                 className="bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded p-2 text-gray-900 dark:text-white text-sm"
               >
-                <option value="INT.">INT.</option>
-                <option value="EXT.">EXT.</option>
-                <option value="I/E.">I/E.</option>
+                {/* Older scenes may hold another spelling (e.g. "EXT."): keep it selectable rather than silently changing it. */}
+                {!Object.values(IntExt).includes(data.intExt) && <option value={data.intExt}>{data.intExt}</option>}
+                {Object.values(IntExt).map(v => <option key={v} value={v}>{v}</option>)}
               </select>
               <input 
                 value={data.setName}
@@ -146,13 +146,11 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({ scene, eleme
             <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1">{t('day_night')}</label>
             <select 
               value={data.dayNight} 
-              onChange={e => handleChange('dayNight', e.target.value)}
+              onChange={e => handleChange('dayNight', e.target.value as DayNight)}
               className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded p-2 text-gray-900 dark:text-white text-sm"
             >
-              <option value="DAY">DAY</option>
-              <option value="NIGHT">NIGHT</option>
-              <option value="MORNING">MORNING</option>
-              <option value="EVENING">EVENING</option>
+              {!Object.values(DayNight).includes(data.dayNight) && <option value={data.dayNight}>{data.dayNight}</option>}
+              {Object.values(DayNight).map(v => <option key={v} value={v}>{v}</option>)}
             </select>
           </div>
 
