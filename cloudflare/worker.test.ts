@@ -29,7 +29,8 @@ function setup() {
     AI: { run: async (model: string, input: any) => {
       calls++; assert.equal(model, FREE_MODEL); assert.equal(input.max_tokens, MAX_OUTPUT_TOKENS);
       assert.equal(input.messages.length, 2); assert.equal(input.stream, false);
-      return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(output) } }] };
+      assert.match(input.messages[1].content, /^\[\[1\]\]/);   // parts are numbered for the batch schema
+      return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ parts: [{ part: 1, ...output }] }) } }] };
     } },
   };
   return { env, storage, quota, calls: () => calls };

@@ -1,6 +1,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { onLocalChange, readState, writeState } from './store';
 import { setAccessToken, setCloud } from './cloudState';
+import { clearAiCache } from './freeAiClient';
 import { applyPull, planPush, recordPush, removeProject, type CloudRow, type SyncMeta } from '../lib/cloudSync';
 
 /**
@@ -154,6 +155,7 @@ export async function signOut(): Promise<void> {
     Object.keys(meta.projects).forEach(id => removeProject(state, id));
     writeState(state);
     localStorage.removeItem(META_KEY);
+    clearAiCache();   // answers derived from this account's scripts
     if (!state.projects.some(p => p.id === localStorage.getItem('currentProjectId'))) localStorage.removeItem('currentProjectId');
   }
   await supabase.auth.signOut();

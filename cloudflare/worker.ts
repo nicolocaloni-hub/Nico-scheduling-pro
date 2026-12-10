@@ -1,5 +1,16 @@
-import { EXTRACTION_PROMPT, FREE_MODEL, GUEST_DAILY_CALLS, MAX_CHUNK_CHARS, MAX_DAILY_CALLS, USER_DAILY_CALLS,
-  MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, extractJson, nextUtcDay, validateChunkResult } from '../services/freeAiContract.ts';
+import { BATCH_MAX_CHARS, BATCH_MAX_ITEMS, EXTRACTION_PROMPT, FREE_MODEL, GUEST_DAILY_CALLS, MAX_CHUNK_CHARS, MAX_DAILY_CALLS, USER_DAILY_CALLS,
+  MAX_OUTPUT_TOKENS, OUTPUT_SCHEMA, buildBatchMessage, extractJson, nextUtcDay, validateBatchResult } from '../services/freeAiContract.ts';
+
+/** Parts of one request: `texts` (batched), or `text` from older clients. null = invalid. */
+function requestParts(body: { texts?: unknown; text?: unknown; known?: unknown }): { texts: string[]; known: string[] } | null {
+  const texts = Array.isArray(body.texts) ? body.texts : typeof body.text === 'string' ? [body.text] : null;
+  if (!texts || !texts.length || texts.length > BATCH_MAX_ITEMS) return null;
+  if (!texts.every(t => typeof t === 'string' && t.trim() && t.length <= MAX_CHUNK_CHARS)) return null;
+  if (texts.reduce((sum, t) => sum + t.length, 0) > BATCH_MAX_CHARS) return null;
+  const known = Array.isArray(body.known) ? body.known : [];
+  if (known.length > 80 || !known.every(k => typeof k === 'string' && k.length <= 80)) return null;
+  return { texts, known };
+}
 
 // Structural interfaces keep the site's TypeScript build independent of Wrangler.
 interface Storage {
@@ -106,7 +117,7 @@ export class FreeQuota {
 
 async function limitedJson(request: Request): Promise<any> {
   if (!request.headers.get('content-type')?.startsWith('application/json')) throw new Error('BAD_BODY');
-  if (Number(request.headers.get('content-length')) > 32_000) throw new Error('BAD_BODY');
+  if (Number(request.headers.get('content-length')) > 48_000) throw new Error('BAD_BODY');
   const reader = request.body?.getReader();
   if (!reader) throw new Error('BAD_BODY');
   const decoder = new TextDecoder(); let size = 0; let text = '';
@@ -115,7 +126,7 @@ async function limitedJson(request: Request): Promise<any> {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 32_000) { await reader.cancel(); throw new Error('BAD_BODY'); }
+      if (size > 48_000) { await reader.cancel(); throw new Error('BAD_BODY'); }
       text += decoder.decode(value, { stream: true });
     }
     return JSON.parse(text + decoder.decode());
@@ -187,8 +198,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (user === 'invalid') return loginExpired();
     return ledger('/session', { ip, user });
   }
-  if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > MAX_CHUNK_CHARS
-    || typeof body.token !== 'string' || !/^[0-9a-f-]{72}$/.test(body.token)) return fail('BAD_BODY', 'Testo o sessione non validi.', 400);
+  const parts = requestParts(body);
+  if (!parts || typeof body.token !== 'string' || !/^[0-9a-f-]{72}$/.test(body.token)) return fail('BAD_BODY', 'Testo o sessione non validi.', 400);
   const reservation = await ledger('/reserve', { ip, token: body.token });
   if (!reservation.ok) return reservation;
   const { id, resetAt } = await reservation.json() as { id: string; resetAt: number };
@@ -196,17 +207,19 @@ async function route(request: Request, env: Env): Promise<Response> {
   try {
     const result = await Promise.race([
       env.AI.run(FREE_MODEL, {
-        messages: [{ role: 'system', content: EXTRACTION_PROMPT }, { role: 'user', content: body.text }],
+        messages: [{ role: 'system', content: EXTRACTION_PROMPT }, { role: 'user', content: buildBatchMessage(parts.texts, parts.known) }],
         max_tokens: MAX_OUTPUT_TOKENS, temperature: 0, stream: false,
         response_format: { type: 'json_schema', json_schema: OUTPUT_SCHEMA },
       }),
       new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('AI_TIMEOUT')), 80_000); }),
     ]);
     const choice = result?.choices?.[0];
-    if (choice?.finish_reason === 'length') throw new Error('INVALID_AI_OUTPUT');
+    // Truncated answer: tell the client to split the request instead of storing half a result.
+    if (choice?.finish_reason === 'length') return fail('TOO_LONG', 'Risposta AI troppo lunga per questa parte del copione. Riprova o usa lo spoglio locale.', 422);
     const output = choice?.message?.content ?? result?.response;
     const parsed = typeof output === 'string' ? extractJson(output) : output;
-    return reply({ result: validateChunkResult(parsed, body.text), model: FREE_MODEL });
+    const results = validateBatchResult(parsed, parts.texts);
+    return reply({ results, ...(typeof body.text === 'string' ? { result: results[0] } : {}), model: FREE_MODEL });
   } catch (error) {
     // Only the error kind is logged, never the screenplay text.
     console.error('analyze failed', String((error as Error)?.message || error).slice(0, 300));
