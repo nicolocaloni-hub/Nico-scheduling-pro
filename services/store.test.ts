@@ -41,3 +41,15 @@ test('print setup survives a new script import and the analysis reset', async ()
   assert.equal(await db.getAnalysisResult(p.id), null);
   assert.deepEqual(await db.getPrintSetup(p.id), printSetup);
 });
+
+test('a damaged database is set aside, and the sync cannot read it as "everything deleted"', async () => {
+  const key = 'nico_schedule_pro_db_v2';
+  mem.set(key, '{"projects":[{"id":"a"');
+  mem.set('nsp_cloud_meta_v1', '{"userId":"u","projects":{"a":{}}}');
+  assert.deepEqual(await db.getProjects(), []);
+  assert.equal(mem.get('nico_schedule_pro_db_v2_damaged'), '{"projects":[{"id":"a"');
+  assert.equal(mem.has('nsp_cloud_meta_v1'), false);
+  await db.createProject('Nuovo', 'Lungometraggio' as any);
+  mem.delete(key);
+  assert.deepEqual(await db.getProjects(), []);   // the empty state is never shared between calls
+});

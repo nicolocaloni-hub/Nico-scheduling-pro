@@ -1,5 +1,5 @@
 import { createClient, type Session } from '@supabase/supabase-js';
-import { onLocalChange, readState, writeState } from './store';
+import { CLOUD_META_KEY as META_KEY, onLocalChange, readState, writeState } from './store';
 import { setAccessToken, setCloud } from './cloudState';
 import { clearAiCache } from './freeAiClient';
 import { applyPull, planPush, recordPush, removeProject, type CloudRow, type SyncMeta } from '../lib/cloudSync';
@@ -18,7 +18,6 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 });
 
 const TABLE = 'scheduling_projects';
-const META_KEY = 'nsp_cloud_meta_v1';
 
 export { getCloud, subscribeCloud, type CloudState } from './cloudState';
 let session: Session | null = null;
@@ -42,7 +41,10 @@ function loadMeta(userId: string): SyncMeta {
   }
   return { userId, projects: {} };
 }
-const saveMeta = (meta: SyncMeta) => localStorage.setItem(META_KEY, JSON.stringify(meta));
+const saveMeta = (meta: SyncMeta) => {
+  // Out of space: the projects are only sent again next time.
+  try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) { console.warn('Sync metadata not saved', e); }
+};
 
 async function pull(userId: string): Promise<boolean> {
   const { data, error } = await supabase.from(TABLE).select('project_id,name,data,deleted,updated_at');
@@ -66,9 +68,10 @@ async function push(): Promise<void> {
     try {
       do {
         pushAgain = false;
+        const state = readState();   // before the metadata: a damaged database resets both
         const meta = loadMeta(userId);
         // One row per request: a project with a long script can be large.
-        for (const row of planPush(readState(), meta)) {
+        for (const row of planPush(state, meta)) {
           const { data, error } = await supabase.from(TABLE)
             .upsert({ ...row, user_id: userId }, { onConflict: 'user_id,project_id' })
             .select('project_id,updated_at');

@@ -1,5 +1,5 @@
 
-import React, { Component, ErrorInfo, ReactNode, Suspense, lazy } from 'react';
+import React, { Suspense, lazy } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
 const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
@@ -18,41 +18,7 @@ const DoodPage = lazy(() => import('./pages/DoodPage').then(m => ({ default: m.D
 const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })));
 import { AnalysisProvider } from './contexts/AnalysisContext';
 import { DialogHost } from './components/DialogHost';
-
-class ErrorBoundary extends Component<{children: ReactNode}, {hasError: boolean, error: Error | null}> {
-  constructor(props: {children: ReactNode}) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
-
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
-  }
-
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("Uncaught error:", error, errorInfo);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-900 text-white p-4">
-          <div className="bg-red-900/50 p-6 rounded-xl border border-red-500 max-w-lg w-full">
-            <h2 className="text-xl font-bold mb-4">Qualcosa è andato storto</h2>
-            <p className="text-sm text-red-200 mb-4">{this.state.error?.message}</p>
-            <button 
-              onClick={() => window.location.reload()} 
-              className="bg-red-600 px-4 py-2 rounded font-bold hover:bg-red-500"
-            >
-              Ricarica App
-            </button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 const App: React.FC = () => {
   return (

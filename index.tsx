@@ -3,6 +3,14 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 
+// After a release the old files are gone: reload once to get the new ones.
+window.addEventListener('vite:preloadError', event => {
+  if (Date.now() - Number(sessionStorage.getItem('nsp_chunk_reload') || 0) < 30_000) return;
+  sessionStorage.setItem('nsp_chunk_reload', String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error("Could not find root element to mount to");

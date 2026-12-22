@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { showError } from '../services/dialogs';
 import { db } from '../services/store';
 import { Stripboard, Scene, Project, ProductionElement } from '../types';
 import { Button } from '../components/Button';
@@ -46,6 +47,7 @@ export const StripboardView: React.FC = () => {
             setElements(projectElements);
         } catch (error) {
             console.error("Failed to load data", error);
+            void showError("Non riesco a leggere i piani di questo progetto. Ricarica la pagina.");
         } finally {
             setLoading(false);
         }
@@ -100,7 +102,6 @@ export const StripboardView: React.FC = () => {
     const confirmDelete = async () => {
         const pid = localStorage.getItem('currentProjectId');
         if (pid && boardToDelete) {
-            console.log(`delete confirmed for board ${boardToDelete}`);
             await db.deleteStripboard(pid, boardToDelete);
             setBoards(prev => prev.filter(b => b.id !== boardToDelete));
             setBoardToDelete(null);

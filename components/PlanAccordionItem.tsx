@@ -69,7 +69,6 @@ export const PlanAccordionItem: React.FC<PlanAccordionItemProps> = ({
   const { t } = useTranslation();
 
   const handleDelete = () => {
-    console.log(`longPress/delete triggered for plan ${board.id}`);
     onDelete();
   };
 
