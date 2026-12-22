@@ -6,3 +6,8 @@ body { -webkit-tap-highlight-color: transparent; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+/* I modali stanno dentro contenitori con space-y: quel margine lascerebbe scoperta una fascia in alto. */
+.fixed.inset-0 {
+  margin: 0 !important;
+}

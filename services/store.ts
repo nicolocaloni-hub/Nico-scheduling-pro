@@ -21,7 +21,8 @@ export interface DBState {
 export type ProjectExtras = Partial<StoredAnalysis> & { printSetup?: PrintSetup; manualDraft?: ManualPdlDraft };
 const ANALYSIS_KEYS = ['summary', 'data', 'modelUsed', 'fileName'] as const;
 
-const defaultState: DBState = { 
+// A new object every time: callers modify the state they receive.
+const emptyState = (): DBState => ({ 
   projects: [], 
   scenes: {}, 
   elements: {}, 
@@ -30,20 +31,33 @@ const defaultState: DBState = {
   calendarEvents: {}, 
   odgs: {},
   analysisResults: {} 
-};
+});
+
+/** Where an unreadable database is set aside, so that the next save cannot destroy it. */
+export const DAMAGED_KEY = `${LOCAL_STORAGE_KEY}_damaged`;
+export const CLOUD_META_KEY = 'nsp_cloud_meta_v1';
+
+function setAsideDamaged(raw: string) {
+  localStorage.removeItem(LOCAL_STORAGE_KEY);   // first: there may not be room for two copies
+  try { localStorage.setItem(DAMAGED_KEY, raw); } catch (e) { localStorage.setItem(LOCAL_STORAGE_KEY, raw); throw e; }
+  // Without this the account sync would read the empty database as "all projects deleted" and delete them online.
+  localStorage.removeItem(CLOUD_META_KEY);
+  void showError('I dati salvati in questo browser non sono leggibili. Ne ho conservato una copia e riparto da un archivio vuoto. Se hai un account, ricarica la pagina: i progetti tornano dal salvataggio online. Altrimenti ripristina un backup da Impostazioni.', 'Archivio danneggiato');
+}
 
 const loadState = (): DBState => {
+  const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+  if (!stored) return emptyState();
   try {
-    const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      // Merge with default state to ensure all keys exist
-      return { ...defaultState, ...parsed };
-    }
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed?.projects)) throw new Error('projects missing');
+    // Merge with default state to ensure all keys exist
+    return { ...emptyState(), ...parsed };
   } catch (e) {
     console.error("Failed to load state", e);
+    setAsideDamaged(stored);
+    return emptyState();
   }
-  return defaultState;
 };
 
 // Account sync listens here: every successful local write is announced.
@@ -54,14 +68,20 @@ const notifyChange = () => changeListeners.forEach(listener => listener());
 export const readState = (): DBState => loadState();
 export const writeState = (state: DBState) => localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
 
-const saveState = (state: DBState) => {
+let quotaWarningOpen = false;
+const saveState = (state: DBState): boolean => {
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
     notifyChange();
+    return true;
   } catch (e) {
     console.error("Failed to save state (Quota Exceeded?)", e);
     // Never fail silently: the user would believe the change was saved.
-    void showError('Memoria del browser piena: l’ultima modifica non è stata salvata. Esporta un backup da Impostazioni e libera spazio.', 'Salvataggio non riuscito');
+    if (!quotaWarningOpen) {
+      quotaWarningOpen = true;
+      void showError('Memoria del browser piena: l’ultima modifica non è stata salvata. Esporta un backup da Impostazioni e libera spazio.', 'Salvataggio non riuscito').then(() => { quotaWarningOpen = false; });
+    }
+    return false;
   }
 };
 
@@ -84,7 +104,7 @@ export const parseBackup = (text: string): DBState => {
       throw new Error(`Backup danneggiato: sezione "${key}" non valida.`);
     }
   }
-  return { ...defaultState, ...data };
+  return { ...emptyState(), ...data };
 };
 
 export const db = {
@@ -353,7 +373,8 @@ export const db = {
     return state.odgs[projectId].find(o => o.date === date) || null;
   },
 
-  saveODG: async (odg: ODGData): Promise<void> => {
+  /** False when the browser is out of space (the user has already been told). */
+  saveODG: async (odg: ODGData): Promise<boolean> => {
     const state = loadState();
     if (!state.odgs[odg.projectId]) state.odgs[odg.projectId] = [];
     const index = state.odgs[odg.projectId].findIndex(o => o.date === odg.date);
@@ -362,7 +383,7 @@ export const db = {
     } else {
       state.odgs[odg.projectId].push(odg);
     }
-    saveState(state);
+    return saveState(state);
   },
 
   resetProjectScriptData: async (projectId: string): Promise<void> => {

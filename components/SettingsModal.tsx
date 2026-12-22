@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { confirmDialog } from '../services/dialogs';
 import { Button } from './Button';
 import { useTranslation } from '../services/i18n';
+import { downloadBackup } from '../services/backupFile';
 import { db } from '../services/store';
 
 interface SettingsModalProps {
@@ -16,13 +17,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const exportBackup = () => {
-    const blob = new Blob([db.exportBackup()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nico-scheduling-pro-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBackup();
     setBackupMsg({ ok: true, text: 'Backup scaricato.' });
   };
 

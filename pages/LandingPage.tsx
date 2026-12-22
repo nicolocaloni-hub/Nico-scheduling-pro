@@ -37,6 +37,7 @@ export const LandingPage: React.FC = () => {
         onClick={() => setShowSettings(true)}
         className="fixed top-8 left-8 flex items-center justify-center text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-all z-50 p-2"
         title={t('settings') || 'Impostazioni'}
+        aria-label={t('settings') || 'Impostazioni'}
       >
         <Settings size={28} strokeWidth={1.2} />
       </button>
@@ -57,44 +58,46 @@ export const LandingPage: React.FC = () => {
         <div className="space-y-4">
           
           {/* Smart Set Scheduling Pro Card */}
-          <div 
+          <button
+            type="button"
             onClick={() => navigate('/projects')}
-            className="bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800 flex items-center gap-4 cursor-pointer hover:shadow-md transition-shadow duration-200"
+            className="bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800 w-full text-left flex items-center gap-4 cursor-pointer hover:shadow-md transition-shadow duration-200"
           >
-            <div className="w-16 h-16 bg-blue-50 dark:bg-blue-900/20 rounded-2xl flex items-center justify-center flex-shrink-0 text-blue-600 dark:text-blue-400">
+            <span className="w-16 h-16 bg-blue-50 dark:bg-blue-900/20 rounded-2xl flex items-center justify-center flex-shrink-0 text-blue-600 dark:text-blue-400">
               <Clapperboard size={32} strokeWidth={1.5} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-lg font-black text-gray-900 dark:text-white leading-tight mb-1">SCHEDULING PRO</h2>
-              <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-2">
+            </span>
+            <span className="block flex-1 min-w-0">
+              <span className="block text-lg font-black text-gray-900 dark:text-white leading-tight mb-1">SCHEDULING PRO</span>
+              <span className="block text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-2">
                 {t('landing_stripboard_label') || 'PIANO DI LAVORAZIONE'}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-2">
+              </span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                 {t('scheduling_desc') || 'Gestione professionale di scene, cast, location e piano di lavorazione dinamico.'}
-              </p>
-            </div>
+              </span>
+            </span>
             <ChevronRight className="text-gray-300 dark:text-gray-600" size={24} />
-          </div>
+          </button>
 
           {/* ODG Card */}
-          <div 
+          <button
+            type="button"
             onClick={() => navigate('/odg')}
-            className="bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800 flex items-center gap-4 cursor-pointer hover:shadow-md transition-shadow duration-200"
+            className="bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800 w-full text-left flex items-center gap-4 cursor-pointer hover:shadow-md transition-shadow duration-200"
           >
-            <div className="w-16 h-16 bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl flex items-center justify-center flex-shrink-0 text-emerald-600 dark:text-emerald-400">
+            <span className="w-16 h-16 bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl flex items-center justify-center flex-shrink-0 text-emerald-600 dark:text-emerald-400">
               <FileText size={32} strokeWidth={1.5} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-lg font-black text-gray-900 dark:text-white leading-tight mb-1">ODG DAILY</h2>
-              <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-2">
+            </span>
+            <span className="block flex-1 min-w-0">
+              <span className="block text-lg font-black text-gray-900 dark:text-white leading-tight mb-1">ODG DAILY</span>
+              <span className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-2">
                 {t('odg_label') || 'ORDINE DEL GIORNO'}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-2">
+              </span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                 {t('odg_desc') || 'Creazione e gestione degli ordini del giorno, convocazioni e note di produzione.'}
-              </p>
-            </div>
+              </span>
+            </span>
             <ChevronRight className="text-gray-300 dark:text-gray-600" size={24} />
-          </div>
+          </button>
 
         </div>
 

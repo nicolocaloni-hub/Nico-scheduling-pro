@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../services/store';
-import { showError } from '../../services/dialogs';
-import { Project, Scene, ODGData, ODGSceneEntry, ODGCallEntry, ElementCategory, ProductionElement } from '../../types';
+import { showError, showNotice } from '../../services/dialogs';
+import { Project, Scene, ODGData, ODGSceneEntry, ODGCallEntry, ProductionElement } from '../../types';
 import { parseDocumentLocally } from '../../services/documentParser';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { localISODate } from '../../lib/date';
+import { castCall, castOfScenes } from '../../lib/odgCast';
 
 /** Crew roles offered by the department picker. */
 export const CREW_DEPARTMENTS: Record<string, string[]> = {
@@ -74,8 +75,33 @@ export function useOdg() {
     setLoading(false);
   };
 
+  // Edits are saved by themselves: changing day or page used to throw them away.
+  const saved = useRef<ODGData | null>(null);     // last version loaded or saved
+  const pending = useRef<ODGData | null>(null);   // edited, not saved yet
+  const loadId = useRef(0);
+  const flush = async () => {
+    const odg = pending.current;
+    if (!odg) return true;
+    pending.current = null;
+    saved.current = odg;
+    return db.saveODG(odg);
+  };
+  useEffect(() => {
+    if (!odgData || odgData === saved.current) return;
+    pending.current = odgData;
+    const timer = setTimeout(() => void flush(), 800);
+    return () => clearTimeout(timer);
+  }, [odgData]);
+  useEffect(() => {
+    const leave = () => void flush();
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pagehide', leave); leave(); };
+  }, []);
+
   const loadODGData = async () => {
     setLoading(true);
+    const id = ++loadId.current;
+    await flush();
     const existingOdg = await db.getODG(selectedProjectId, selectedDate);
     
     let scenes: Scene[] = [];
@@ -86,45 +112,22 @@ export function useOdg() {
       elementsData = await db.getElements(selectedProjectId);
     }
     
+    if (id !== loadId.current) return;   // another day was chosen in the meantime
+    const open = (odg: ODGData) => { saved.current = odg; setOdgData(odg); };
     setProjectScenes(scenes);
     setElements(elementsData);
 
     if (existingOdg) {
       // If ODG exists but has no cast calls, try to auto-sync from PDL to help the user
       if (existingOdg.castCalls.length === 0) {
-        const dayScenesFromPdl = scenes.filter(s => s.shootDay === selectedDate);
-        const castMap = new Map<string, ProductionElement>();
-        dayScenesFromPdl.forEach(s => {
-          (s.elementIds || []).forEach(eid => {
-            const el = elementsData.find(e => e.id === eid);
-            const isCast = el && (
-              el.category === ElementCategory.Cast || 
-              el.category?.toLowerCase() === 'cast' || 
-              el.category?.toLowerCase() === 'character' ||
-              el.category?.toLowerCase() === 'attore' ||
-              el.category?.toLowerCase() === 'personaggio'
-            );
-            if (el && isCast) {
-              castMap.set(el.id, el);
-            }
-          });
-        });
-
-        if (castMap.size > 0) {
-          const syncedCast: ODGCallEntry[] = Array.from(castMap.values()).map(el => ({
-            id: crypto.randomUUID(),
-            role: el.name,
-            name: '',
-            callTime: '',
-            readyTime: '',
-            notes: ''
-          }));
-          setOdgData({ ...existingOdg, castCalls: syncedCast });
+        const cast = castOfScenes(scenes.filter(s => s.shootDay === selectedDate), elementsData);
+        if (cast.length > 0) {
+          open({ ...existingOdg, castCalls: cast.map(castCall) });
         } else {
-          setOdgData(existingOdg);
+          open(existingOdg);
         }
       } else {
-        setOdgData(existingOdg);
+        open(existingOdg);
       }
     } else {
       const project = projects.find(p => p.id === selectedProjectId);
@@ -140,25 +143,7 @@ export function useOdg() {
         notes: ''
       }));
 
-      // Extract unique cast members from these scenes
-      const castMap = new Map<string, ProductionElement>();
-      dayScenesFromPdl.forEach(s => {
-        (s.elementIds || []).forEach(eid => {
-          const el = elements.find(e => e.id === eid);
-          const isCast = el && (
-            el.category === ElementCategory.Cast || 
-            el.category?.toLowerCase() === 'cast' || 
-            el.category?.toLowerCase() === 'character' ||
-            el.category?.toLowerCase() === 'attore' ||
-            el.category?.toLowerCase() === 'personaggio'
-          );
-          if (el && isCast) {
-            castMap.set(el.id, el);
-          }
-        });
-      });
-
-      setOdgData({
+      open({
         id: crypto.randomUUID(),
         projectId: selectedProjectId,
         date: selectedDate,
@@ -192,14 +177,7 @@ export function useOdg() {
         sunsetTime: '',
         mottoOfTheDay: '',
         scenes: odgScenes,
-        castCalls: Array.from(castMap.values()).map(el => ({
-          id: crypto.randomUUID(),
-          role: el.name, // Character name from breakdown
-          name: '', // Actor name to be filled by user
-          callTime: '',
-          readyTime: '',
-          notes: ''
-        })),
+        castCalls: castOfScenes(dayScenesFromPdl, elementsData).map(castCall),
         crewCalls: [],
         transportNotes: '',
         weatherNotes: '',
@@ -220,9 +198,10 @@ export function useOdg() {
   const handleSave = async () => {
     if (!odgData) return;
     setSaving(true);
-    await db.saveODG(odgData);
+    pending.current = odgData;
+    const ok = await flush();
     setSaving(false);
-    // Show a small toast or feedback if possible, but for now just stop loading
+    if (ok) showNotice('Ordine del giorno salvato.');
   };
 
   const updateField = <K extends keyof ODGData>(field: K, value: ODGData[K]) => {
@@ -421,47 +400,25 @@ export function useOdg() {
     });
 
     // Update cast (don't duplicate, keep existing if role matches)
-    const castMap = new Map<string, ProductionElement>();
-    dayScenesFromPdl.forEach(s => {
-      (s.elementIds || []).forEach(eid => {
-        const el = elements.find(e => e.id === eid);
-        const isCast = el && (
-          el.category === ElementCategory.Cast || 
-          el.category?.toLowerCase() === 'cast' || 
-          el.category?.toLowerCase() === 'character' ||
-          el.category?.toLowerCase() === 'attore' ||
-          el.category?.toLowerCase() === 'personaggio'
-        );
-        if (el && isCast) {
-          castMap.set(el.id, el);
-        }
-      });
-    });
+    const cast = castOfScenes(dayScenesFromPdl, elements);
 
     const currentCastCalls = [...odgData.castCalls];
     const newCastCalls: ODGCallEntry[] = [];
 
     // Process elements from PDL
-    Array.from(castMap.values()).forEach(el => {
+    cast.forEach(el => {
       // Find if this character is already in the list
       const existing = currentCastCalls.find(c => c.role.toLowerCase() === el.name.toLowerCase());
       if (existing) {
         newCastCalls.push(existing);
       } else {
-        newCastCalls.push({
-          id: crypto.randomUUID(),
-          role: el.name,
-          name: '',
-          callTime: '',
-          readyTime: '',
-          notes: ''
-        });
+        newCastCalls.push(castCall(el));
       }
     });
 
     // Keep manually added ones that have content and are not duplicates
     currentCastCalls.forEach(c => {
-      const isFromPdl = Array.from(castMap.values()).some(el => el.name.toLowerCase() === c.role.toLowerCase());
+      const isFromPdl = cast.some(el => el.name.toLowerCase() === c.role.toLowerCase());
       const hasContent = c.role.trim() !== '' || c.name.trim() !== '';
       if (!isFromPdl && hasContent) {
         newCastCalls.push(c);

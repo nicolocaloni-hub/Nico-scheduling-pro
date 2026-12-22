@@ -67,7 +67,6 @@ export const Dashboard: React.FC = () => {
 
   const confirmDelete = async () => {
     if (projectToDelete) {
-      console.log(`delete confirmed for project ${projectToDelete.id}`);
       await db.deleteProject(projectToDelete.id);
       setProjectToDelete(null);
       loadProjects();

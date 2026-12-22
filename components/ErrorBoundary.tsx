@@ -1,6 +1,7 @@
 
 import React, { ErrorInfo, ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
+import { downloadBackup } from '../services/backupFile';
 
 interface Props {
   children: ReactNode;
@@ -39,7 +40,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             <div className="space-y-2">
               <h2 className="text-2xl font-bold text-white">Ops! Qualcosa è andato storto</h2>
               <p className="text-gray-400 text-sm">
-                Si è verificato un errore imprevisto. Abbiamo registrato l'accaduto e stiamo lavorando per risolverlo.
+                I tuoi progetti sono ancora in questo browser. Ricarica la pagina; se l’errore torna, scarica prima un backup.
               </p>
             </div>
             {process.env.NODE_ENV === 'development' && (
@@ -54,6 +55,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
               className="w-full bg-primary-600 hover:bg-primary-700 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-primary-500/20"
             >
               Ricarica Applicazione
+            </button>
+            <button onClick={downloadBackup} className="w-full border border-gray-600 hover:bg-gray-700 text-gray-200 font-bold py-3 rounded-xl">
+              Scarica backup
             </button>
           </div>
         </div>
